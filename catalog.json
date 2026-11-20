@@ -1,0 +1,23 @@
+[
+  {
+    "id": "high-stakes",
+    "title": "Need for Speed: High Stakes",
+    "boot": "SLUS_008.26",
+    "executable": "66cff70e3cf9edcfd315b6f0ecacb32a9d9a8a2319181fcb4293649a2d9c7941",
+    "layout": "135c2f48afddd1b285f4ddda8a19edcae91567d45892e20fd1a5441f3e95a6a8"
+  },
+  {
+    "id": "vector-run",
+    "title": "Vector Run",
+    "boot": "VECT_000.01",
+    "executable": "f6e9becfce4a2b8728dedddee5ab01bc31cdab030b7b05a98942c96519becb70",
+    "layout": "62c248b24159cb6f633cfd0e4ed59ae20c755ffdad00859e8a7ea9a40b9aab37"
+  },
+  {
+    "id": "signal-grid",
+    "title": "Signal Grid",
+    "boot": "GRID_000.02",
+    "executable": "b2b76df6f615a0dc4556de8537fbf477a63915fac9bbff049085294d8bbcd49e",
+    "layout": "1ccd4a4bc23a8d17d68e38360f2f1dbec908028df46dcc9b1be689da084f32cc"
+  }
+]

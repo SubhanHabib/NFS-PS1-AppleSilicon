@@ -1,0 +1,150 @@
+import Foundation
+import Darwin
+import SwiftUI
+import GameController
+#if os(iOS)
+import AVFAudio
+#endif
+
+final class Library: ObservableObject {
+    @Published var installed: [Revision] = []
+    @Published var localDiscFolders:[URL]=[]
+    @Published var message = ""
+    @Published var progress: Double?
+    @Published var playing: Revision?
+    @Published var picture: CGImage?
+    @Published var launching = false
+    let catalog: [Revision]
+    let library: URL
+    private let worker = DispatchQueue(label:"org.nfsrecomp.ps1.game",qos:.userInteractive)
+    private var timer: DispatchSourceTimer?
+    private var held: UInt16 = 0
+    private let fm = FileManager.default
+    init() {
+        catalog = (try? JSONDecoder().decode([Revision].self, from: Data(contentsOf: Bundle.main.url(forResource:"Catalog",withExtension:"json")!))) ?? []
+        library = FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("NFS PS1")
+        try? fm.createDirectory(at:library,withIntermediateDirectories:true)
+        // A stopped import never becomes visible. Only this serial host writes staging.
+        if let old=try? fm.contentsOfDirectory(at: library,includingPropertiesForKeys:nil) {
+            for child in old where child.lastPathComponent.hasPrefix(".import-") { try? fm.removeItem(at:child) }
+        }
+        refresh()
+    }
+    func discoverFileSharingFolders() {
+        let docs=fm.urls(for:.documentDirectory,in:.userDomainMask)[0]
+        let folders=(try? fm.contentsOfDirectory(at:docs,includingPropertiesForKeys:[.isDirectoryKey],options:[.skipsHiddenFiles])) ?? []
+        localDiscFolders=folders.filter { folder in
+            (try? fm.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil,options:[.skipsHiddenFiles]))?.contains(where: {$0.pathExtension.lowercased()=="cue"})==true
+        }.sorted {$0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending}
+    }
+    private func refresh() {
+        installed = catalog.filter { fm.fileExists(atPath:library.appendingPathComponent($0.id+"/receipt.json").path) }
+    }
+    func importDisc(_ folder: URL) {
+        guard progress==nil, playing==nil, !launching else {return}
+        message="Checking disc…"; progress=0
+        let scoped=folder.startAccessingSecurityScopedResource()
+        worker.async {
+            defer { if scoped {folder.stopAccessingSecurityScopedResource()} }
+            let stage=self.library.appendingPathComponent(".import-"+UUID().uuidString)
+            do {
+                try self.fm.createDirectory(at:stage,withIntermediateDirectories:false)
+                defer { try? self.fm.removeItem(at:stage) }
+                var result: Result<(Revision,DiscInfo),Error>?
+                var coordination: NSError?
+                NSFileCoordinator().coordinate(readingItemAt:folder,options:[],error:&coordination) { url in
+                    result=Result {
+                        var previous = -1
+                        let info=try Disc.inspect(url,copyTo:stage) { value in
+                            let percent=Int(value*100)
+                            if percent != previous { previous=percent; DispatchQueue.main.async { self.progress=value } }
+                        }
+                        return (try info.match(self.catalog),info)
+                    }
+                }
+                if let e=coordination {throw e}
+                guard let (revision,info)=try result?.get() else {throw DiscError("Files could not coordinate access to that folder.")}
+                try JSONEncoder().encode(info).write(to:stage.appendingPathComponent("receipt.json"),options:.atomic)
+                let final=self.library.appendingPathComponent(revision.id)
+                var url=stage, rv=URLResourceValues(); rv.isExcludedFromBackup=true; try url.setResourceValues(rv)
+                if self.fm.fileExists(atPath:final.path) {
+                    guard renameatx_np(AT_FDCWD,stage.path,AT_FDCWD,final.path,UInt32(RENAME_SWAP))==0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue:errno) ?? .EIO)
+                    }
+                } else {try self.fm.moveItem(at:stage,to:final)}
+                DispatchQueue.main.async {self.refresh();self.progress=nil;self.message="Imported "+revision.title; self.play(revision)}
+            } catch { DispatchQueue.main.async {self.progress=nil;self.message=error.localizedDescription} }
+        }
+    }
+    func setPad(_ bit: Int, _ down: Bool) {
+        worker.async { if down {self.held |= 1<<bit} else {self.held &= ~(1<<bit)} }
+    }
+    private func physical() -> UInt16 {
+        guard let p=GCController.controllers().first?.extendedGamepad else {return 0}
+        let d=p.dpad, a=p.leftThumbstick
+        let inputs=[p.buttonA.isPressed,p.buttonX.isPressed,p.buttonOptions?.isPressed==true,p.buttonMenu.isPressed,d.up.isPressed || a.yAxis.value>0.35,d.down.isPressed || a.yAxis.value < -0.35,d.left.isPressed || a.xAxis.value < -0.35,d.right.isPressed || a.xAxis.value>0.35,p.buttonB.isPressed,p.buttonY.isPressed,p.leftShoulder.isPressed,p.rightShoulder.isPressed,p.leftTrigger.isPressed,p.rightTrigger.isPressed]
+        return inputs.enumerated().reduce(0) { $1.element ? $0 | (1<<$1.offset) : $0 }
+    }
+    func play(_ revision: Revision) {
+        guard !launching,playing==nil,progress==nil else {return}
+        launching=true; message="Verifying "+revision.title+"…"
+        worker.async {
+            do {
+                let root=self.library.appendingPathComponent(revision.id)
+                let info=try Disc.inspect(root)
+                guard try info.match(self.catalog).id==revision.id else {throw DiscError("Installed revision mismatch.")}
+                let saves=self.library.appendingPathComponent("Cards/"+revision.id)
+                try self.fm.createDirectory(at:saves,withIntermediateDirectories:true)
+                self.held=0
+                guard ps_start(revision.id,root.appendingPathComponent(info.cue).path,saves.path,ps_audio_feed) != 0 else {throw DiscError(String(cString:ps_error()))}
+                #if os(iOS)
+                try? AVAudioSession.sharedInstance().setCategory(.playback)
+                try? AVAudioSession.sharedInstance().setActive(true)
+                #endif
+                ps_audio_start()
+                DispatchQueue.main.async {self.picture=nil; self.playing=revision; self.launching=false;self.message=""}
+                let timer=DispatchSource.makeTimerSource(queue:self.worker)
+                self.timer=timer
+                timer.schedule(deadline:.now(),repeating:.nanoseconds(16_683_350),leeway:.milliseconds(1))
+                #if targetEnvironment(simulator)
+                var index=0
+                let proof=SimulatorProof(revision.id)
+                #endif
+                timer.setEventHandler { [weak self = self] in
+                    guard let self=self else {return}
+                    let input=self.held | self.physical()
+                    #if targetEnvironment(simulator)
+                    for _ in 0..<proof.batch {
+                        if ps_frame(input | proof.buttons(index))==0 {self.closeGame(String(cString:ps_error()));return}
+                        index+=1
+                    }
+                    #else
+                    if ps_frame(input)==0 {self.closeGame(String(cString:ps_error()));return}
+                    #endif
+                    let w=Int(ps_width()), h=Int(ps_height())
+                    guard w>0,h>0,let raw=ps_pixels() else {return}
+                    let data=Data(bytes:raw,count:w*h*4)
+                    let flags=CGBitmapInfo(rawValue:CGImageAlphaInfo.noneSkipFirst.rawValue).union(.byteOrder32Little)
+                    guard let provider=CGDataProvider(data:data as CFData),let image=CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:flags,provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent) else {return}
+                    #if targetEnvironment(simulator)
+                    proof.capture(image,frame:index)
+                    #endif
+                    DispatchQueue.main.async {self.picture=image}
+                }
+                timer.resume()
+            } catch {self.closeGame(error.localizedDescription)}
+        }
+    }
+    private func closeGame(_ reason:String) {
+        timer?.cancel();timer=nil;held=0;ps_end();ps_audio_stop()
+        DispatchQueue.main.async {self.playing=nil;self.picture=nil;self.launching=false;self.message=reason}
+    }
+    func stop() {worker.async {self.closeGame("")}}
+    func suspend(_ pause:Bool) {
+        worker.async {
+            guard let timer=self.timer else {return}
+            self.held=0
+            timer.schedule(deadline:pause ? .distantFuture : .now(),repeating:.nanoseconds(16_683_350))
+        }
+    }
+}

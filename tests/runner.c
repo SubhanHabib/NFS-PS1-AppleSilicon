@@ -1,0 +1,52 @@
+// Headless verification using the same pad, disc, pixels and audio as the app.
+// argv: module cue private-dir frames capture-every [first:last:mask ...]
+#include "Player.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <inttypes.h>
+static uint64_t audible,frames;
+static int peak;
+extern uint16_t ps_test_steer(void);
+static FILE *audioFile;
+static int frameIndex;
+
+static void audio(const int16_t *p,size_t n) {
+    frames+=n;
+    if(audioFile && ((frameIndex>=2000 && frameIndex<2180) || (frameIndex>=9000 && frameIndex<9180))) {
+        if(fwrite(p,4,n,audioFile)!=n) exit(2);
+    }
+
+    for(size_t i=0;i<2*n;i++) { int a=abs(p[i]); audible+=a!=0; if(a>peak)peak=a; }
+}
+int main(int argc,char **argv) {
+    if(argc<6) return 2;
+    if(!ps_start(argv[1],argv[2],argv[3],audio)) {fprintf(stderr,"%s\n",ps_error());return 1;}
+    int total=atoi(argv[4]),every=atoi(argv[5]);
+    int drive=getenv("PS1_DRIVE") && !strcmp(argv[1],"high-stakes");
+    const char *record=getenv("PS1_PCM");
+    if(record && !(audioFile=fopen(record,"wb"))) return 2;
+    for(int i=0;i<total;i++) {
+        frameIndex=i;
+        unsigned mask=0;
+        for(int j=6;j<argc;j++) {
+            unsigned a,b,m;
+            if(sscanf(argv[j],"%u:%u:%x",&a,&b,&m)!=3) return 2;
+            if(i>=a && i<=b)mask|=m;
+        }
+        if(drive && i>=8050) mask |= ps_test_steer();
+        if(!ps_frame(mask)) {fprintf(stderr,"frame %d: %s\n",i,ps_error());return 1;}
+        if((i+1==total || (every && (i+1)%every==0)) && ps_width()) {
+            char path[4096]; snprintf(path,sizeof(path),"%s/frame-%05d.ppm",argv[3],i+1);
+            FILE *f=fopen(path,"wb"); if(!f)return 2;
+            fprintf(f,"P6\n%u %u\n255\n",ps_width(),ps_height());
+            for(unsigned j=0;j<ps_width()*ps_height();j++) {
+                uint32_t c=ps_pixels()[j]; unsigned char p[]={c>>16,c>>8,c}; fwrite(p,1,3,f);
+            }
+            fclose(f);
+        }
+    }
+    printf("%d frames | %ux%u | %"PRIu64" stereo frames | %"PRIu64" nonzero samples | peak %d\n",total,ps_width(),ps_height(),frames,audible,peak);
+    if(audioFile) fclose(audioFile);
+    ps_end();
+}
