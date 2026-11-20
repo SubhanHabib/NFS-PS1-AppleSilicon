@@ -7,7 +7,7 @@
 #include <inttypes.h>
 static uint64_t audible,frames;
 static int peak;
-extern uint16_t ps_test_steer(void);
+extern uint16_t ps_test_steer(unsigned frame);
 static FILE *audioFile;
 static int frameIndex;
 
@@ -34,7 +34,7 @@ int main(int argc,char **argv) {
             if(sscanf(argv[j],"%u:%u:%x",&a,&b,&m)!=3) return 2;
             if(i>=a && i<=b)mask|=m;
         }
-        if(drive && i>=8050) mask |= ps_test_steer();
+        if(drive && i>=8050) mask |= ps_test_steer(i);
         if(!ps_frame(mask)) {fprintf(stderr,"frame %d: %s\n",i,ps_error());return 1;}
         if((i+1==total || (every && (i+1)%every==0)) && ps_width()) {
             char path[4096]; snprintf(path,sizeof(path),"%s/frame-%05d.ppm",argv[3],i+1);

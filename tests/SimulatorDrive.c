@@ -1,8 +1,9 @@
 // Simulator acceptance driver for the US High Stakes single-race course.
 // Reads the player's position and the road center from guest RAM and presses
-// ordinary digital pad buttons. It has no write access to guest state.
+// ordinary pad buttons and briefly exercises both DualShock sticks.
 #include <TargetConditionals.h>
 #if TARGET_OS_SIMULATOR || defined(PS1_ACCEPTANCE)
+#include "../native/Player.h"
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -13,7 +14,9 @@ static int32_t word(const uint8_t *ram,unsigned address) {
 static int inSecondLap, finished, lastSlice, stationary;
 void ps_test_reset(void) {inSecondLap=finished=stationary=0; lastSlice=-1;}
 int ps_test_finished(void) {return finished;}
-uint16_t ps_test_steer(void) {
+uint16_t ps_test_steer(unsigned frame) {
+    if(frame > 8200 && frame < 8400) ps_set_sticks(16000,0,-18000,30000);
+    if(frame == 8400) ps_set_sticks(0,0,0,0);
     if(finished) return 0;
     const uint8_t *ram=retro_get_memory_data(2);
     unsigned car=word(ram,0x110ca0)&0x1fffff, road=word(ram,0x13dab4)&0x1fffff;

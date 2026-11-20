@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
-from record import SINGLE, SAVE_RESULTS, LOAD
+from record import SINGLE, SAVE_RESULTS, LOAD, RACE_END
 
 APP = 'org.nfsrecomp.ps1'
 
@@ -26,7 +26,7 @@ def main(udid, mode):
                SIMCTL_CHILD_PS1_TEST_DRIVE='0' if mode == 'load' else '1',
                SIMCTL_CHILD_PS1_TEST_LAUNCH='high-stakes', SIMCTL_CHILD_PS1_TEST_PAD=route.replace(' ', ','))
     sim('launch', udid, APP, env=env, check=True)
-    end = 5500 if mode == 'load' else 64500
+    end = 5500 if mode == 'load' else RACE_END
     deadline = time.monotonic() + 1200
     while time.monotonic() < deadline:
         try:

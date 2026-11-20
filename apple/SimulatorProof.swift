@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 final class SimulatorProof {
     let enabled:Bool, steering:Bool
     let batch:Int
+    private let lastRetailCapture:Int
     private let route:[(Int,Int,UInt16)]
     let dir:URL
     let title:String
@@ -25,6 +26,7 @@ final class SimulatorProof {
             guard p.count==3,let a=Int(p[0]),let b=Int(p[1]),b>=a,let m=UInt16(p[2],radix:16) else {return nil}
             return (a,b,m)
         }
+        lastRetailCapture = max(67500, (route.map { $0.1 }.max() ?? 0) + 2000)
         if enabled {try? fm.createDirectory(at:dir,withIntermediateDirectories:true)}
     }
     func buttons(_ index:Int)->UInt16 {
@@ -36,7 +38,7 @@ final class SimulatorProof {
             manual=(try? String(contentsOf:url,encoding:.utf8)).flatMap { UInt16($0.trimmingCharacters(in:.whitespacesAndNewlines),radix:16) }
         }
         if let manual {return manual}
-        if steering && index>=8050 && ps_test_finished()==0 {return ps_test_steer()}
+        if steering && index>=8050 && ps_test_finished()==0 {return ps_test_steer(UInt32(index))}
         return route.reduce(0){($1.0...$1.1).contains(index) ? $0 | $1.2 : $0}
     }
     func capture(_ image:CGImage,frame:Int) {
@@ -45,7 +47,7 @@ final class SimulatorProof {
             try? String(frame).write(to:dir.appendingPathComponent("frame"),atomically:true,encoding:.utf8)
         }
         let interval=title=="high-stakes" ? (frame<9000 || frame>59500 ? 300 : 1800) : 60
-        guard (title=="high-stakes" ? frame<=67500 : frame<=1800),frame%interval<batch else {return}
+        guard (title=="high-stakes" ? frame<=lastRetailCapture : frame<=1800),frame%interval<batch else {return}
         let url=dir.appendingPathComponent(String(format:"frame-%06d.png",frame))
         guard let dest=CGImageDestinationCreateWithURL(url as CFURL,UTType.png.identifier as CFString,1,nil) else {return}
         CGImageDestinationAddImage(dest,image,nil);CGImageDestinationFinalize(dest)

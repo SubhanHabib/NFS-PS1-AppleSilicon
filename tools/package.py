@@ -11,8 +11,8 @@ def project(work):
     if not icon.exists():
         run(['xcrun','--sdk','macosx','swift',ROOT/'tools/make_mac_icon.swift',artwork,proj/'TwinRings.iconset'])
         run(['xcrun','iconutil','-c','icns','-o',icon,proj/'TwinRings.iconset'])
-    common={'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1','PRODUCT_NAME':'NFSPS1','SWIFT_VERSION':'5.0','ARCHS':'arm64','ENABLE_USER_SCRIPT_SANDBOXING':'YES','SWIFT_OBJC_BRIDGING_HEADER':str(ROOT/'native/Player.h'),'HEADER_SEARCH_PATHS':str(ROOT/'native'),'SWIFT_OPTIMIZATION_LEVEL':'-O','ENABLE_DEBUG_DYLIB':'NO'}
-    base={'CFBundleDisplayName':'NFS PS1','CFBundleShortVersionString':'0.1','CFBundleVersion':'1','CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleName':'NFSPS1','CFBundlePackageType':'APPL','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleInfoDictionaryVersion':'6.0','LSApplicationCategoryType':'public.app-category.racing-games'}
+    common={'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1','PRODUCT_NAME':'NFSPS1','SWIFT_VERSION':'5.0','ARCHS':'arm64','ENABLE_USER_SCRIPT_SANDBOXING':'YES','SWIFT_OBJC_BRIDGING_HEADER':str(ROOT/'apple/Bridge.h'),'HEADER_SEARCH_PATHS':str(ROOT/'native'),'SWIFT_OPTIMIZATION_LEVEL':'-O','ENABLE_DEBUG_DYLIB':'NO','CLANG_ENABLE_OBJC_ARC':'YES'}
+    base={'CFBundleDisplayName':'NFS PS1','CFBundleShortVersionString':'0.1','CFBundleVersion':'2','CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleName':'NFSPS1','CFBundlePackageType':'APPL','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleInfoDictionaryVersion':'6.0','LSApplicationCategoryType':'public.app-category.racing-games'}
     targets={}
     for target,mobile in [('Mobile',True),('Desktop',False)]:
         info=dict(base)
@@ -22,7 +22,7 @@ def project(work):
         settings={'INFOPLIST_FILE':str(plist)}
         for sdk in (['iphoneos','iphonesimulator'] if mobile else ['macosx']):
             settings[f'OTHER_LDFLAGS[sdk={sdk}*]']=f'$(inherited) "{work/sdk/"libPS1.a"}" -lz -framework AudioToolbox'
-        sources=[{'path':str(p)} for p in [*sorted((ROOT/'apple').glob('*.swift')),ROOT/'apple/Sound.c',ROOT/'tests/SimulatorDrive.c',proj/'Catalog.json',proj/'THIRD_PARTY_NOTICES.txt',ROOT/'apple/Assets.xcassets' if mobile else icon]]
+        sources=[{'path':str(p)} for p in [*sorted((ROOT/'apple').glob('*.swift')),ROOT/'apple/Sound.c',ROOT/'apple/TouchPad.m',ROOT/'tests/SimulatorDrive.c',proj/'Catalog.json',proj/'THIRD_PARTY_NOTICES.txt',ROOT/'apple/Assets.xcassets' if mobile else icon]]
         if mobile: settings.update({'TARGETED_DEVICE_FAMILY':'1,2','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon'})
         targets[target]={'type':'application','platform':'iOS' if mobile else 'macOS','deploymentTarget':'16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
     targets['LauncherTests']={'type':'bundle.ui-testing','platform':'iOS','deploymentTarget':'16.0','sources':[{'path':str(ROOT/'tests/ui')}],'dependencies':[{'target':'Mobile'}],'settings':{'base':{'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1.uitests','GENERATE_INFOPLIST_FILE':'YES','ARCHS':'arm64','TEST_TARGET_NAME':'Mobile','SWIFT_VERSION':'5.0'}}}

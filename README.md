@@ -4,9 +4,9 @@ A local iPhone, iPad and macOS disc launcher. The device build contains ahead-of
 
 ## Play
 
-Sign the private unsigned IPA with your sideloading tool, then open **NFS PS1**. In **Import disc folder**, open the enclosing folder of your CUE and every referenced BIN. Tap **Open** to confirm. The app verifies the boot executable and all track bytes, stores the disc in Application Support, and starts the game. Folders already in **On My iPhone/iPad → NFS PS1** also appear as import buttons. After a successful import, you can remove your source copy from Files. Use **Library** to leave a game or switch titles. Select **Game Options → Memory Card** to save or load in High Stakes.
+Sign the private unsigned IPA with your sideloading tool, then open **NFS PS1**. In **Import disc folder**, open the enclosing folder of your CUE and every referenced BIN. Tap **Open** to confirm. The app verifies the boot executable and all track bytes, stores the disc in Application Support, and starts the game. Folders already in **On My iPhone/iPad → NFS PS1** also appear as import buttons. After a successful import, you can remove your source copy from Files. Tap **Menu → Library** to leave a game or switch titles. **Return to game** resumes play. Select **Game Options → Memory Card** to save or load in High Stakes.
 
-On mobile use the on-screen pad or a Game Controller extended gamepad. On Mac open the ARM64 app and use a controller or the keyboard. Arrow keys steer and navigate, X is Cross, Z is Square, C is Circle, V is Triangle, Return is Start and Space is Select. Q/W map to L1/R1 and A/S to L2/R2. The Mac binary is locally ad-hoc signed.
+The on-screen controls use the NFSPS3Recomp layout. The D-pad is on the left, the four face buttons are on the lower right, and L1/L2, Select, Start and R2/R1 run across the top. Drag in an open area on either side to use that floating stick. L3 and R3 sit beside the sticks. You can steer and hold Cross together. On iPhone and iPad, a connected extended gamepad hides the touch controls and keeps Menu available. Simulator shows the pad by default. Set `TOUCH_PAD=1` or `0` in a launch environment to force or hide the controls. On Mac open the ARM64 app and use a controller or the keyboard. Arrow keys steer and navigate, X is Cross, Z is Square, C is Circle, V is Triangle, Return is Start and Space is Select. Q/W map to L1/R1 and A/S to L2/R2. The Mac binary is locally ad-hoc signed.
 
 ## Maintainer build
 
@@ -60,6 +60,8 @@ The probe uses the same Swift parser as the app. The simulator acceptance driver
 ```sh
 xcrun swiftc -O apple/Disc.swift tools/probe/main.swift -o "$private_dir/probe"
 python3 tests/media.py "$private_dir"
+xcrun clang -fobjc-arc -framework AppKit -framework QuartzCore tests/TouchPadTests.m apple/TouchPad.m -o "$private_dir/test-pad"
+"$private_dir/test-pad"
 python3 tools/simulator.py SIMULATOR_UDID race
 python3 tools/simulator.py SIMULATOR_UDID load
 ```

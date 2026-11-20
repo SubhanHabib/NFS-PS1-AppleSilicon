@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 @main
 struct PS1Launcher: App {
     @StateObject var library=Library()
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(PlayOrientation.self) private var orientation
+    #endif
     @Environment(\.scenePhase) var phase
     var body: some Scene {
         WindowGroup {
@@ -19,6 +22,9 @@ struct PS1Launcher: App {
 struct Launcher: View {
     @EnvironmentObject var library: Library
     @State private var picker=false
+    #if targetEnvironment(simulator)
+    @State private var didTestLaunch = false
+    #endif
     var body: some View {
         if let revision=library.playing {
             GameScreen(game:revision)
@@ -81,48 +87,16 @@ struct Launcher: View {
             #endif
             #if targetEnvironment(simulator)
             .onAppear {
-                if let id=ProcessInfo.processInfo.environment["PS1_TEST_LAUNCH"],
-                   let game=library.installed.first(where: {$0.id==id}) {library.play(game)}
+                if !didTestLaunch, let id=ProcessInfo.processInfo.environment["PS1_TEST_LAUNCH"],
+                   let game=library.installed.first(where: {$0.id==id}) {
+                    didTestLaunch = true
+                    library.play(game)
+                }
             }
             #endif
         }
     }
 }
-struct PadKey: View {
-    @EnvironmentObject var library:Library
-    let name:String,bit:Int
-    @State private var pressed=false
-    var body:some View {
-        Text(name).font(.system(size:14,weight:.semibold,design:.rounded))
-            .frame(minWidth:42,minHeight:40).padding(.horizontal,2)
-            .background(pressed ? Color.blue : Color.white.opacity(0.13),in:RoundedRectangle(cornerRadius:9))
-            .contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged { _ in
-                if !pressed {pressed=true;library.setPad(bit,true)}
-            }.onEnded { _ in pressed=false;library.setPad(bit,false)})
-            .accessibilityLabel(name).accessibilityAddTraits(.isButton)
-            .accessibilityAction {library.setPad(bit,true);DispatchQueue.main.asyncAfter(deadline:.now()+0.15){library.setPad(bit,false)}}
-    }
-}
-struct GameScreen:View {
-    @EnvironmentObject var library:Library
-    let game:Revision
-    var body:some View {
-        GeometryReader {geo in
-            let landscape=geo.size.width>geo.size.height
-            VStack(spacing:6) {
-                HStack {Button {library.stop()} label:{Label("Library",systemImage:"chevron.left")}; Spacer();Text(game.title).font(.caption);Spacer();PadKey(name:"Start",bit:3);PadKey(name:"Select",bit:2)}.padding(.horizontal)
-                ZStack {
-                    if let picture=library.picture {Image(decorative:picture,scale:1).interpolation(.none).resizable().aspectRatio(4/3,contentMode:.fit).frame(maxWidth:.infinity,maxHeight:.infinity).accessibilityLabel("Game display")}
-                    if landscape { HStack {directions;Spacer();actions}.frame(maxHeight:.infinity,alignment:.bottom).padding(8) }
-                }
-                if !landscape {HStack {directions;Spacer();actions}.padding(8)}
-            }.foregroundStyle(.white).frame(maxWidth:.infinity,maxHeight:.infinity).background(.black)
-        }
-    }
-    var directions:some View {VStack(spacing:2){PadKey(name:"↑",bit:4);HStack(spacing:3){PadKey(name:"←",bit:6);PadKey(name:"↓",bit:5);PadKey(name:"→",bit:7)};HStack{PadKey(name:"L1",bit:10);PadKey(name:"L2",bit:12)}}}
-    var actions:some View {VStack(spacing:2){PadKey(name:"△",bit:9);HStack(spacing:3){PadKey(name:"□",bit:1);PadKey(name:"×",bit:0);PadKey(name:"○",bit:8)};HStack{PadKey(name:"R1",bit:11);PadKey(name:"R2",bit:13)}}}
-}
-
 #if os(iOS)
 import UIKit
 

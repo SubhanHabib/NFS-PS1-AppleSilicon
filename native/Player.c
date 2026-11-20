@@ -12,6 +12,12 @@ static char saves[PATH_MAX], error[384];
 static jmp_buf fault;
 static bool initialized, loaded;
 static uint16_t pad;
+static int16_t sticks[2][2];
+static bool dualshock;
+void ps_set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) {
+    sticks[0][0]=lx; sticks[0][1]=ly;
+    sticks[1][0]=rx; sticks[1][1]=ry;
+}
 static unsigned width, height;
 static uint32_t pixels[1024*512];
 static PSAudio output;
@@ -54,7 +60,9 @@ static void video(const void *data,unsigned w,unsigned h,size_t pitch) {
 }
 static void poll_pad(void) {}
 static int16_t input(unsigned port,unsigned device,unsigned index,unsigned id) {
-    if(port || device!=RETRO_DEVICE_JOYPAD || index) return 0;
+    if(port) return 0;
+    if(device==RETRO_DEVICE_ANALOG && index<2 && id<2) return sticks[index][id];
+    if(device!=RETRO_DEVICE_JOYPAD || index) return 0;
     return id==RETRO_DEVICE_ID_JOYPAD_MASK ? (int16_t)pad : id<16 && (pad & (1<<id)) ? 1 : 0;
 }
 static size_t samples(const int16_t *p,size_t frames) { if(output) output(p,frames); return frames; }
@@ -68,6 +76,8 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
 #endif
     if(setjmp(fault)) return 0;
     output=audio; pad=0; width=height=0;
+    ps_set_sticks(0,0,0,0);
+    dualshock=!strcmp(module,"high-stakes");
     retro_set_environment(environment);
     retro_set_video_refresh(video); retro_set_audio_sample(sample); retro_set_audio_sample_batch(samples);
     retro_set_input_poll(poll_pad); retro_set_input_state(input);
@@ -75,12 +85,23 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     struct retro_game_info info={.path=cue};
     loaded=retro_load_game(&info);
     if(!loaded) snprintf(error,sizeof(error),"Disc could not boot from %s",cue);
-    else retro_set_controller_port_device(0,RETRO_DEVICE_JOYPAD);
+    else {
+        // PCSX-ReARMed's DualShock subclass. Original fixture discs poll a standard pad.
+        unsigned controller=dualshock ? RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG,1) : RETRO_DEVICE_JOYPAD;
+        retro_set_controller_port_device(0,controller);
+    }
     return loaded;
 }
 int ps_frame(uint16_t buttons) {
     if(!loaded || error[0] || setjmp(fault)) return 0;
-    pad=buttons; retro_run(); return 1;
+    pad=buttons;
+    if(!dualshock) {
+        if(sticks[0][0]<-11468) pad |= 1u<<RETRO_DEVICE_ID_JOYPAD_LEFT;
+        if(sticks[0][0]>11468) pad |= 1u<<RETRO_DEVICE_ID_JOYPAD_RIGHT;
+        if(sticks[0][1]<-11468) pad |= 1u<<RETRO_DEVICE_ID_JOYPAD_UP;
+        if(sticks[0][1]>11468) pad |= 1u<<RETRO_DEVICE_ID_JOYPAD_DOWN;
+    }
+    retro_run(); return 1;
 }
 const uint32_t *ps_pixels(void) {return pixels;}
 unsigned ps_width(void) {return width;}

@@ -4,6 +4,7 @@
 // All calls belong to a single serial game queue. Pixels remain valid until next step.
 typedef void (*PSAudio)(const int16_t *stereo, size_t frames);
 int ps_start(const char *module, const char *cue, const char *saveDirectory, PSAudio audio);
+void ps_set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry);
 int ps_frame(uint16_t buttons);
 const uint32_t *ps_pixels(void);
 unsigned ps_width(void);
@@ -18,5 +19,5 @@ void ps_audio_stop(void);
 void ps_test_audio(const char *path);
 void ps_test_reset(void);
 int ps_test_finished(void);
-uint16_t ps_test_steer(void);
+uint16_t ps_test_steer(unsigned frame);
 #endif

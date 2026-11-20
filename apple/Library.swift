@@ -18,7 +18,20 @@ final class Library: ObservableObject {
     let library: URL
     private let worker = DispatchQueue(label:"org.nfsrecomp.ps1.game",qos:.userInteractive)
     private var timer: DispatchSourceTimer?
+    private var menuOpen = false
+    private var backgrounded = false
     private var held: UInt16 = 0
+    private var touchButtons: UInt16 = 0
+    private var touchAxes: (Int16,Int16,Int16,Int16) = (0,0,0,0)
+    func setTouchPad(_ buttons:UInt16,_ lx:Int16,_ ly:Int16,_ rx:Int16,_ ry:Int16) {
+        worker.async {
+            self.touchButtons=buttons
+            self.touchAxes=(lx,ly,rx,ry)
+        }
+    }
+    private func resetInput() {
+        held=0; touchButtons=0; touchAxes=(0,0,0,0)
+    }
     private let fm = FileManager.default
     init() {
         catalog = (try? JSONDecoder().decode([Revision].self, from: Data(contentsOf: Bundle.main.url(forResource:"Catalog",withExtension:"json")!))) ?? []
@@ -80,9 +93,20 @@ final class Library: ObservableObject {
         worker.async { if down {self.held |= 1<<bit} else {self.held &= ~(1<<bit)} }
     }
     private func physical() -> UInt16 {
-        guard let p=GCController.controllers().first?.extendedGamepad else {return 0}
-        let d=p.dpad, a=p.leftThumbstick
-        let inputs=[p.buttonA.isPressed,p.buttonX.isPressed,p.buttonOptions?.isPressed==true,p.buttonMenu.isPressed,d.up.isPressed || a.yAxis.value>0.35,d.down.isPressed || a.yAxis.value < -0.35,d.left.isPressed || a.xAxis.value < -0.35,d.right.isPressed || a.xAxis.value>0.35,p.buttonB.isPressed,p.buttonY.isPressed,p.leftShoulder.isPressed,p.rightShoulder.isPressed,p.leftTrigger.isPressed,p.rightTrigger.isPressed]
+        guard let p=GCController.controllers().compactMap({$0.extendedGamepad}).first else {
+            let (lx,ly,rx,ry)=touchAxes
+            ps_set_sticks(lx,ly,rx,ry)
+            return 0
+        }
+        let d=p.dpad, left=p.leftThumbstick, right=p.rightThumbstick
+        func axis(_ value: Float, _ touch: Int16) -> Int16 {
+            let hardware = Int16((min(1, max(-1, value)) * 32767).rounded())
+            return abs(Int(hardware)) > abs(Int(touch)) ? hardware : touch
+        }
+        let (lx, ly, rx, ry) = touchAxes
+        ps_set_sticks(axis(left.xAxis.value, lx), axis(-left.yAxis.value, ly),
+                      axis(right.xAxis.value, rx), axis(-right.yAxis.value, ry))
+        let inputs=[p.buttonA.isPressed,p.buttonX.isPressed,p.buttonOptions?.isPressed==true,p.buttonMenu.isPressed,d.up.isPressed,d.down.isPressed,d.left.isPressed,d.right.isPressed,p.buttonB.isPressed,p.buttonY.isPressed,p.leftShoulder.isPressed,p.rightShoulder.isPressed,p.leftTrigger.isPressed,p.rightTrigger.isPressed,p.leftThumbstickButton?.isPressed==true,p.rightThumbstickButton?.isPressed==true]
         return inputs.enumerated().reduce(0) { $1.element ? $0 | (1<<$1.offset) : $0 }
     }
     func play(_ revision: Revision) {
@@ -95,7 +119,7 @@ final class Library: ObservableObject {
                 guard try info.match(self.catalog).id==revision.id else {throw DiscError("Installed revision mismatch.")}
                 let saves=self.library.appendingPathComponent("Cards/"+revision.id)
                 try self.fm.createDirectory(at:saves,withIntermediateDirectories:true)
-                self.held=0
+                self.resetInput()
                 guard ps_start(revision.id,root.appendingPathComponent(info.cue).path,saves.path,ps_audio_feed) != 0 else {throw DiscError(String(cString:ps_error()))}
                 #if os(iOS)
                 try? AVAudioSession.sharedInstance().setCategory(.playback)
@@ -105,14 +129,14 @@ final class Library: ObservableObject {
                 DispatchQueue.main.async {self.picture=nil; self.playing=revision; self.launching=false;self.message=""}
                 let timer=DispatchSource.makeTimerSource(queue:self.worker)
                 self.timer=timer
-                timer.schedule(deadline:.now(),repeating:.nanoseconds(16_683_350),leeway:.milliseconds(1))
+                self.updateTimer()
                 #if targetEnvironment(simulator)
                 var index=0
                 let proof=SimulatorProof(revision.id)
                 #endif
                 timer.setEventHandler { [weak self = self] in
                     guard let self=self else {return}
-                    let input=self.held | self.physical()
+                    let input=self.held | self.touchButtons | self.physical()
                     #if targetEnvironment(simulator)
                     for _ in 0..<proof.batch {
                         if ps_frame(input | proof.buttons(index))==0 {self.closeGame(String(cString:ps_error()));return}
@@ -136,15 +160,19 @@ final class Library: ObservableObject {
         }
     }
     private func closeGame(_ reason:String) {
-        timer?.cancel();timer=nil;held=0;ps_end();ps_audio_stop()
+        timer?.cancel();timer=nil;menuOpen=false;resetInput();ps_end();ps_audio_stop()
         DispatchQueue.main.async {self.playing=nil;self.picture=nil;self.launching=false;self.message=reason}
     }
     func stop() {worker.async {self.closeGame("")}}
     func suspend(_ pause:Bool) {
-        worker.async {
-            guard let timer=self.timer else {return}
-            self.held=0
-            timer.schedule(deadline:pause ? .distantFuture : .now(),repeating:.nanoseconds(16_683_350))
-        }
+        worker.async {self.backgrounded=pause; self.updateTimer()}
+    }
+    func setMenuOpen(_ open:Bool) {
+        worker.async {self.menuOpen=open; self.updateTimer()}
+    }
+    private func updateTimer() {
+        guard let timer else {return}
+        resetInput()
+        timer.schedule(deadline:backgrounded || menuOpen ? .distantFuture : .now(),repeating:.nanoseconds(16_683_350))
     }
 }
