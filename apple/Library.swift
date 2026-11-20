@@ -12,7 +12,7 @@ final class Library: ObservableObject {
     @Published var message = ""
     @Published var progress: Double?
     @Published var playing: Revision?
-    @Published var picture: CGImage?
+    @Published var picture: VideoFrame?
     @Published var launching = false
     let catalog: [Revision]
     let library: URL
@@ -109,8 +109,12 @@ final class Library: ObservableObject {
         let inputs=[p.buttonA.isPressed,p.buttonX.isPressed,p.buttonOptions?.isPressed==true,p.buttonMenu.isPressed,d.up.isPressed,d.down.isPressed,d.left.isPressed,d.right.isPressed,p.buttonB.isPressed,p.buttonY.isPressed,p.leftShoulder.isPressed,p.rightShoulder.isPressed,p.leftTrigger.isPressed,p.rightTrigger.isPressed,p.leftThumbstickButton?.isPressed==true,p.rightThumbstickButton?.isPressed==true]
         return inputs.enumerated().reduce(0) { $1.element ? $0 | (1<<$1.offset) : $0 }
     }
+    func setEnhancedVideo(_ enabled: Bool) {
+        worker.async { ps_set_enhanced_video(enabled ? 1 : 0) }
+    }
     func play(_ revision: Revision) {
         guard !launching,playing==nil,progress==nil else {return}
+        let enhanced = TemporalUpscaler.supported && UserDefaults.standard.bool(forKey: "temporalUpscaling")
         launching=true; message="Verifying "+revision.title+"…"
         worker.async {
             do {
@@ -120,6 +124,7 @@ final class Library: ObservableObject {
                 let saves=self.library.appendingPathComponent("Cards/"+revision.id)
                 try self.fm.createDirectory(at:saves,withIntermediateDirectories:true)
                 self.resetInput()
+                ps_set_enhanced_video(enhanced ? 1 : 0)
                 guard ps_start(revision.id,root.appendingPathComponent(info.cue).path,saves.path,ps_audio_feed) != 0 else {throw DiscError(String(cString:ps_error()))}
                 #if os(iOS)
                 try? AVAudioSession.sharedInstance().setCategory(.playback)
@@ -134,6 +139,9 @@ final class Library: ObservableObject {
                 var index=0
                 let proof=SimulatorProof(revision.id)
                 #endif
+                let presentationSlot = DispatchSemaphore(value: 1)
+                var presentedSerial: UInt64?
+                var lastPicture: VideoFrame?
                 timer.setEventHandler { [weak self = self] in
                     guard let self=self else {return}
                     let input=self.held | self.touchButtons | self.physical()
@@ -147,13 +155,23 @@ final class Library: ObservableObject {
                     #endif
                     let w=Int(ps_width()), h=Int(ps_height())
                     guard w>0,h>0,let raw=ps_pixels() else {return}
-                    let data=Data(bytes:raw,count:w*h*4)
-                    let flags=CGBitmapInfo(rawValue:CGImageAlphaInfo.noneSkipFirst.rawValue).union(.byteOrder32Little)
-                    guard let provider=CGDataProvider(data:data as CFData),let image=CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:w*4,space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:flags,provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent) else {return}
+                    let serial = ps_video_serial()
+                    if lastPicture?.serial != serial {
+                        let frame = VideoFrame(pixels: Data(bytes: raw, count: w*h*4), width: w, height: h,
+                                               grid: Int(ps_sample_grid()), serial: serial)
+                        lastPicture = frame
+                    }
+                    if let frame = lastPicture, presentedSerial != frame.serial,
+                       presentationSlot.wait(timeout: .now()) == .success {
+                        presentedSerial = frame.serial
+                        DispatchQueue.main.async {
+                            self.picture = frame
+                            presentationSlot.signal()
+                        }
+                    }
                     #if targetEnvironment(simulator)
-                    proof.capture(image,frame:index)
+                    if proof.enabled, let image = lastPicture?.image { proof.capture(image, frame: index) }
                     #endif
-                    DispatchQueue.main.async {self.picture=image}
                 }
                 timer.resume()
             } catch {self.closeGame(error.localizedDescription)}

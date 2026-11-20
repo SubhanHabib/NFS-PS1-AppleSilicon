@@ -37,7 +37,7 @@ def build(work,sdk,titles,jobs):
     target=flags(sdk)
     compiler=subprocess.check_output(['xcrun','--find','clang'],text=True).strip()
     run(['make','-s','-f','Makefile.libretro',f'-j{jobs}','platform=osx','DYNAREC=0','HAVE_CHD=0','STATIC_LINKING=1','TARGET=hardware.a','CC='+compiler,'ARCHFLAGS='+' '.join(target),'ARCH=arm64','BUILTIN_GPU=neon','CPPFLAGS=-I'+str(ROOT/'native')],cwd=core)
-    inc=['-I'+str(core/'libpcsxcore'),'-I'+str(core/'include'),'-I'+str(ROOT/'native'),'-I'+str(core/'deps/libretro-common/include')]
+    inc=['-I'+str(core/'plugins/gpulib'),'-I'+str(core/'libpcsxcore'),'-I'+str(core/'include'),'-I'+str(ROOT/'native'),'-I'+str(core/'deps/libretro-common/include')]
     # Compile each private C translation once to Apple ARM64 assembly. Its C ABI and
     # layout are identical on the three arm64 targets. The assembler stamps the platform.
     asm=work/'arm64-asm'; asm.mkdir(exist_ok=True)

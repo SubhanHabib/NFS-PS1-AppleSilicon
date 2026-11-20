@@ -38,7 +38,18 @@ enum { NBUTTONS = sizeof kButtons / sizeof kButtons[0] };
 enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
 
 
-#if !TARGET_OS_OSX
+#if TARGET_OS_OSX
+@interface PadMenuElement : NSAccessibilityElement
+@property(nonatomic,weak) PS1TouchPad *pad;
+@end
+@implementation PadMenuElement
+- (BOOL)accessibilityPerformPress {
+    if (!self.pad.onMenu) return NO;
+    self.pad.onMenu();
+    return YES;
+}
+@end
+#else
 @interface PadAccessibilityButton : UIAccessibilityElement
 @property(nonatomic,copy) void (^press)(void);
 @end
@@ -63,6 +74,9 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
     CGRect        _menuRect;
     CAShapeLayer* _menuShape;
     CATextLayer*  _menuText;
+#if TARGET_OS_OSX
+    PadMenuElement *_accessibleMenu;
+#endif
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
@@ -70,6 +84,12 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
     if (!(self = [super initWithFrame:frame])) return nil;
 #if TARGET_OS_OSX
     self.wantsLayer = YES;
+    self.accessibilityElement = YES;
+    self.accessibilityRole = NSAccessibilityGroupRole;
+    _accessibleMenu = [PadMenuElement accessibilityElementWithRole:NSAccessibilityButtonRole
+                                                            frame:NSZeroRect label:@"Menu" parent:self];
+    _accessibleMenu.pad = self;
+    self.accessibilityChildren = @[_accessibleMenu];
     CGFloat scale = NSScreen.mainScreen.backingScaleFactor;
 #else
     CGFloat scale = UIScreen.mainScreen.scale;
@@ -194,7 +214,9 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
     for (int s = 0; s < 2; s++)
         if (![self stickHeld:s]) { _stickOrigin[s] = _stickPos[s] = _stickHome[s]; }
     [self redraw];
-#if !TARGET_OS_OSX
+#if TARGET_OS_OSX
+    _accessibleMenu.accessibilityFrame = [self.window convertRectToScreen:[self convertRect:_menuRect toView:nil]];
+#else
     [self updateAccessibility];
 #endif
 }

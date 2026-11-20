@@ -58,6 +58,8 @@ extension TouchSurface: NSViewRepresentable {
 struct GameScreen: View {
     @EnvironmentObject private var library: Library
     @Environment(\.scenePhase) private var phase
+    @AppStorage("temporalUpscaling") private var temporalEnabled = false
+    @State private var temporalFailed = false
     @State private var menuOpen = false
     @State private var hasController = false
     #if os(iOS)
@@ -86,20 +88,39 @@ struct GameScreen: View {
         }
     }
 
+    @ViewBuilder private func gameDisplay(_ frame: VideoFrame) -> some View {
+        #if canImport(MetalFX)
+        if temporalEnabled && TemporalUpscaler.supported && !temporalFailed {
+            TemporalDisplay(frame: frame) {
+                temporalFailed = true
+                library.setEnhancedVideo(false)
+            }
+        } else { originalPixels(frame) }
+        #else
+        originalPixels(frame)
+        #endif
+    }
+
+    @ViewBuilder private func originalPixels(_ frame: VideoFrame) -> some View {
+        if let image = frame.image {
+            Image(decorative: image, scale: 1).interpolation(.none).resizable()
+        }
+    }
+
     var body: some View {
         ZStack {
             Color.black
             if let picture = library.picture {
-                Image(decorative: picture, scale: 1)
-                    .interpolation(.none).resizable().aspectRatio(4.0/3.0, contentMode: .fit)
+                gameDisplay(picture)
+                    .aspectRatio(4.0/3.0, contentMode: .fit)
                     .accessibilityLabel("Game display")
             }
             TouchSurface(library: library, menuOnly: menuOnly, inactive: menuOpen || phase != .active) {
                 menuOpen = true
             }
         }
-        .ignoresSafeArea()
         #if os(iOS)
+        .ignoresSafeArea()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         #endif
@@ -129,7 +150,18 @@ struct GameScreen: View {
         .onChange(of: menuOpen) { library.setMenuOpen($0) }
         .alert(game.title, isPresented: $menuOpen) {
             Button("Return to game", role: .cancel) {}
+            if TemporalUpscaler.supported {
+                Button(temporalEnabled && !temporalFailed ? "Use original pixels" : "Enable MetalFX Temporal (2×)") {
+                    temporalEnabled = !temporalEnabled || temporalFailed
+                    temporalFailed = false
+                    library.setEnhancedVideo(temporalEnabled)
+                }
+            }
             Button("Library") { library.stop() }
+        } message: {
+            if temporalFailed || !TemporalUpscaler.supported {
+                Text("MetalFX Temporal is unavailable. Using original pixels.")
+            }
         }
     }
 }

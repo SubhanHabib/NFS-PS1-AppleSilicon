@@ -8,6 +8,12 @@ Sign the private unsigned IPA with your sideloading tool, then open **NFS PS1**.
 
 The on-screen controls use the NFSPS3Recomp layout. The D-pad is on the left, the four face buttons are on the lower right, and L1/L2, Select, Start and R2/R1 run across the top. Drag in an open area on either side to use that floating stick. L3 and R3 sit beside the sticks. You can steer and hold Cross together. On iPhone and iPad, a connected extended gamepad hides the touch controls and keeps Menu available. Simulator shows the pad by default. Set `TOUCH_PAD=1` or `0` in a launch environment to force or hide the controls. On Mac open the ARM64 app and use a controller or the keyboard. Arrow keys steer and navigate, X is Cross, Z is Square, C is Circle, V is Triangle, Return is Start and Space is Select. Q/W map to L1/R1 and A/S to L2/R2. The Mac binary is locally ad-hoc signed.
 
+## MetalFX Temporal
+
+While playing, open **Menu → Enable MetalFX Temporal (2×)**. Select **Use original pixels** in the same menu to switch back. The player remembers your choice across launches. The original display is the default. The controls and menus draw at display resolution in either mode.
+
+During a supported 320 × 240 race, the software GPU rasterizes a 640 × 480 image. The player feeds alternating subpixel samples to Apple's temporal scaler and presents its 640 × 480 output at the original 4:3 aspect ratio. It estimates motion from successive scanouts. The PS1 supplies a composited image, so the scaler uses a flat depth input. Uncertain matches feed a reactive mask on supported OS versions. Newly revealed scenery and moving HUD edges can show trails. Video modes without the enhanced sample grid use centered samples. Unsupported GPUs and the iOS simulator use original pixels.
+
 ## Maintainer build
 
 Tested on Apple Silicon with Xcode 27.2 (27B52), XcodeGen 2.46, Python 3 and Homebrew LLVM 23.1. Xcode supplies the Apple compiler, SDKs and code-signing tools. LLVM supplies llvm-mc and llvm-objcopy for the original MIPS programs. Point LLVM_BIN at the appropriate LLVM bin directory if it differs from the default. An initial checkout requires access to the pinned dependency repositories. Run the following from this source checkout. Use a fresh private work directory for a clean reference recording.
@@ -64,6 +70,13 @@ xcrun clang -fobjc-arc -framework AppKit -framework QuartzCore tests/TouchPadTes
 "$private_dir/test-pad"
 python3 tools/simulator.py SIMULATOR_UDID race
 python3 tools/simulator.py SIMULATOR_UDID load
+```
+
+On a MetalFX-capable Mac, test motion direction, scene-cut recovery, sample phase and non-enhanced input against the packaged shader library.
+
+```sh
+xcrun swiftc -target arm64-apple-macos13 -O apple/VideoFrame.swift apple/TemporalUpscaler.swift tests/temporal/main.swift -o "$private_dir/test-temporal"
+MTL_DEBUG_LAYER=1 "$private_dir/test-temporal" "$output_dir/NFSPS1.app/Contents/Resources/default.metallib"
 ```
 
 Generated originals use a 320 × 240 framebuffer. Cross applies throttle, left/right steer, and Start writes the current state to the card. High Stakes controls follow the in-game controller settings. Simulator evidence capture and automated steering are compiled out of the physical-device and Mac apps.

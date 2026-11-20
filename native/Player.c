@@ -1,5 +1,8 @@
 #include "Player.h"
 #include "libretro.h"
+#ifndef PS_REFERENCE
+#include "gpu.h"
+#endif
 #include <stdbool.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -18,7 +21,16 @@ void ps_set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) {
     sticks[0][0]=lx; sticks[0][1]=ly;
     sticks[1][0]=rx; sticks[1][1]=ry;
 }
-static unsigned width, height;
+static bool enhanced_video, video_option_changed;
+static unsigned width, height, sample_grid = 1;
+static uint64_t video_serial;
+void ps_set_enhanced_video(int enable) {
+    if (enhanced_video == (enable != 0)) return;
+    enhanced_video = enable != 0;
+    video_option_changed = true;
+}
+uint64_t ps_video_serial(void) { return video_serial; }
+unsigned ps_sample_grid(void) { return sample_grid; }
 static uint32_t pixels[1024*512];
 static PSAudio output;
 #ifndef PS_REFERENCE
@@ -41,9 +53,14 @@ static bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_CAN_DUPE: *(bool *)data=true; return true;
         case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: return *(enum retro_pixel_format *)data==RETRO_PIXEL_FORMAT_XRGB8888;
         case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS: return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            *(bool *)data = video_option_changed;
+            video_option_changed = false;
+            return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE: {
             struct retro_variable *v=data;
             if(!strcmp(v->key,"pcsx_rearmed_rgb32_output")) v->value="enabled";
+            else if(!strcmp(v->key,"pcsx_rearmed_neon_enhancement_enable")) v->value=enhanced_video ? "enabled" : "disabled";
             else if(!strcmp(v->key,"pcsx_rearmed_bios")) v->value="HLE";
             else if(!strcmp(v->key,"pcsx_rearmed_memcard1")) v->value="serial";
             else if(!strcmp(v->key,"pcsx_rearmed_memcard2")) v->value="disabled";
@@ -56,6 +73,10 @@ static bool environment(unsigned cmd, void *data) {
 static void video(const void *data,unsigned w,unsigned h,size_t pitch) {
     if(!data || !w || !h || w>1024 || h>512 || pitch<w*4) return;
     width=w; height=h;
+    ++video_serial;
+#ifndef PS_REFERENCE
+    sample_grid = gpu.state.enhancement_active && w == 2u * gpu.screen.hres && !(h & 1) ? 2 : 1;
+#endif
     for(unsigned y=0;y<h;y++) memcpy(pixels+w*y,(const char *)data+y*pitch,w*4);
 }
 static void poll_pad(void) {}
@@ -75,7 +96,7 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     if(!ps_select_module(module)) {strcpy(error,"No native module for this revision");return 0;}
 #endif
     if(setjmp(fault)) return 0;
-    output=audio; pad=0; width=height=0;
+    output=audio; pad=0; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
     ps_set_sticks(0,0,0,0);
     dualshock=!strcmp(module,"high-stakes");
     retro_set_environment(environment);
