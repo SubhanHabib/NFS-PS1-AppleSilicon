@@ -22,11 +22,11 @@ def project(work):
         settings={'INFOPLIST_FILE':str(plist)}
         for sdk in (['iphoneos','iphonesimulator'] if mobile else ['macosx']):
             settings[f'OTHER_LDFLAGS[sdk={sdk}*]']=f'$(inherited) "{work/sdk/"libPS1.a"}" -lz -framework AudioToolbox'
-        sources=[{'path':str(p)} for p in [*sorted((ROOT/'apple').glob('*.swift')),ROOT/'apple/Temporal.metal',ROOT/'apple/Sound.c',ROOT/'apple/TouchPad.m',ROOT/'tests/SimulatorDrive.c',proj/'Catalog.json',proj/'THIRD_PARTY_NOTICES.txt',ROOT/'apple/Assets.xcassets' if mobile else icon]]
+        sources=[{'path':str(p)} for p in [*sorted((ROOT/'apple').glob('*.swift')),ROOT/'apple/Temporal.metal',ROOT/'apple/Sound.c',ROOT/'tests/SimulatorDrive.c',proj/'Catalog.json',proj/'THIRD_PARTY_NOTICES.txt',ROOT/'apple/Assets.xcassets' if mobile else icon]]
         if mobile: settings.update({'TARGETED_DEVICE_FAMILY':'1,2','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon'})
-        targets[target]={'type':'application','platform':'iOS' if mobile else 'macOS','deploymentTarget':'16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
+        targets[target]={'dependencies':[{'package':'RecompGamepad','product':'RecompGamepadUI'}],'type':'application','platform':'iOS' if mobile else 'macOS','deploymentTarget':'16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
     targets['LauncherTests']={'type':'bundle.ui-testing','platform':'iOS','deploymentTarget':'16.0','sources':[{'path':str(ROOT/'tests/ui')}],'dependencies':[{'target':'Mobile'}],'settings':{'base':{'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1.uitests','GENERATE_INFOPLIST_FILE':'YES','ARCHS':'arm64','TEST_TARGET_NAME':'Mobile','SWIFT_VERSION':'5.0'}}}
-    spec={'name':'PS1','targets':targets,'schemes':{'Mobile':{'build':{'targets':{'Mobile':'all'}},'test':{'targets':['LauncherTests']}},'Desktop':{'build':{'targets':{'Desktop':'all'}}}}}
+    spec={'name':'PS1','packages':{'RecompGamepad':{'path':str(ROOT.parent/'RecompGamepad')}},'targets':targets,'schemes':{'Mobile':{'build':{'targets':{'Mobile':'all'}},'test':{'targets':['LauncherTests']}},'Desktop':{'build':{'targets':{'Desktop':'all'}}}}}
     fp=proj/'project.json';fp.write_text(json.dumps(spec,indent=2));run(['xcodegen','generate','--spec',fp,'--project',proj])
     return proj/'PS1.xcodeproj'
 

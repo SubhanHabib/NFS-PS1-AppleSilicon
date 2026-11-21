@@ -18,6 +18,8 @@ While playing, open **Menu → Enable MetalFX Temporal (2×)**. Select **Use ori
 
 During a supported 320 × 240 race, the software GPU rasterizes a 640 × 480 image. The player feeds alternating subpixel samples to Apple's temporal scaler and presents its 640 × 480 output at the original 4:3 aspect ratio. It estimates motion from successive scanouts. The PS1 supplies a composited image, so the scaler uses a flat depth input. Uncertain matches feed a reactive mask on supported OS versions. Newly revealed scenery and moving HUD edges can show trails. Video modes without the enhanced sample grid use centered samples. Unsupported GPUs and the iOS simulator use original pixels.
 
+The controller and portrait/Duo layout come from the sibling `RecompGamepad` Swift package.
+
 ## Maintainer build
 
 Tested on Apple Silicon with Xcode 27.2 (27B52), XcodeGen 2.46, Python 3 and Homebrew LLVM 23.1. Xcode supplies the Apple compiler, SDKs and code-signing tools. LLVM supplies llvm-mc and llvm-objcopy for the original MIPS programs. Point LLVM_BIN at the appropriate LLVM bin directory if it differs from the default. An initial checkout requires access to the pinned dependency repositories. Run the following from this source checkout. Use a fresh private work directory for a clean reference recording.
@@ -70,8 +72,7 @@ The probe uses the same Swift parser as the app. The simulator acceptance driver
 ```sh
 xcrun swiftc -O apple/Disc.swift tools/probe/main.swift -o "$private_dir/probe"
 python3 tests/media.py "$private_dir"
-xcrun clang -fobjc-arc -framework AppKit -framework QuartzCore tests/TouchPadTests.m apple/TouchPad.m -o "$private_dir/test-pad"
-"$private_dir/test-pad"
+swift test --package-path ../RecompGamepad
 python3 tools/simulator.py SIMULATOR_UDID race
 python3 tools/simulator.py SIMULATOR_UDID load
 ```
