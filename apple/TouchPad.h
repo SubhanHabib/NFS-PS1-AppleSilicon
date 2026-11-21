@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic,copy,nullable) void (^onInput)(uint16_t buttons, int16_t lx, int16_t ly, int16_t rx, int16_t ry);
 @property(nonatomic,copy,nullable) void (^onMenu)(void);
 @property(nonatomic) BOOL menuOnly;
+@property(nonatomic) BOOL separatePanel;
 - (void)resetTouches;
 @end
 NS_ASSUME_NONNULL_END

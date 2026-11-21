@@ -28,9 +28,10 @@ static void assignPath(CAShapeLayer *layer, CGPathRef path) {
 }
 
 typedef struct { const char* label; unsigned mask; int round; } PadButtonDef;
+static const CGPoint kDirections[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 static const PadButtonDef kButtons[] = {
     { "△", B_TRIANGLE, 1 }, { "○", B_CIRCLE, 1 }, { "✕", B_CROSS, 1 }, { "□", B_SQUARE, 1 },
-    { "▲", B_UP, 1 }, { "▶", B_RIGHT, 1 }, { "▼", B_DOWN, 1 }, { "◀", B_LEFT, 1 },
+    { NULL, B_UP, 1 }, { NULL, B_RIGHT, 1 }, { NULL, B_DOWN, 1 }, { NULL, B_LEFT, 1 },
     { "L1", B_L1, 0 }, { "L2", B_L2, 0 }, { "R1", B_R1, 0 }, { "R2", B_R2, 0 },
     { "SELECT", B_SELECT, 0 }, { "START", B_START, 0 }, { "L3", B_L3, 1 }, { "R3", B_R3, 1 },
 };
@@ -62,6 +63,8 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
     CGRect        _rect[NBUTTONS];
     CAShapeLayer* _shape[NBUTTONS];
     CATextLayer*  _text[NBUTTONS];
+    CAShapeLayer* _arrows[4];
+    CGRect        _previousSafe;
     CAShapeLayer* _stickBase[2];
     CAShapeLayer* _stickKnob[2];
     CGPoint       _stickOrigin[2];
@@ -106,6 +109,13 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
         _shape[i].strokeColor = [PadColor colorWithWhite:1 alpha:0.45].CGColor;
         _shape[i].lineWidth = 1.5;
         [self.layer addSublayer:_shape[i]];
+        if (!kButtons[i].label) {
+            CAShapeLayer *arrow = [CAShapeLayer layer];
+            arrow.fillColor = [PadColor colorWithWhite:1 alpha:0.75].CGColor;
+            _arrows[i-4] = arrow;
+            [self.layer addSublayer:arrow];
+            continue;
+        }
         _text[i] = [CATextLayer layer];
         _text[i].string = [NSString stringWithUTF8String:kButtons[i].label];
         _text[i].alignmentMode = kCAAlignmentCenter;
@@ -145,7 +155,6 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
 - (void)layoutSubviews {
     [super layoutSubviews];
 #endif
-    const CGRect b = self.bounds;
     // SwiftUI gives the overlay the full game surface. Use the actual window
     // safe area for the button margins, including the landscape camera cutout.
     CGRect safe = self.bounds;
@@ -155,7 +164,51 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
         if (CGRectIsEmpty(safe)) safe = self.bounds;
     }
 #endif
-    const CGFloat W = b.size.width, H = b.size.height;
+    if (self.separatePanel) [self layoutSeparatePanel:safe];
+    else [self layoutOverlay:safe];
+    if (!CGRectEqualToRect(_previousSafe, safe)) {
+        _previousSafe = safe;
+        [self resetTouches];
+    }
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (int i = 0; i < NBUTTONS; i++) {
+        const CGRect r = _rect[i];
+        assignPath(_shape[i], kButtons[i].round ? oval(r) : pill(r));
+        if (i >= 4 && i < 8) {
+            CGPoint d = kDirections[i - 4];
+            CGFloat x = CGRectGetMidX(r), y = CGRectGetMidY(r), a = r.size.width * 0.22;
+            CGMutablePathRef path = CGPathCreateMutable();
+            CGPathMoveToPoint(path, NULL, x+a*d.x, y+a*d.y);
+            CGPathAddLineToPoint(path, NULL, x-a*(0.65*d.x+d.y), y+a*(d.x-0.65*d.y));
+            CGPathAddLineToPoint(path, NULL, x+a*(d.y-0.65*d.x), y-a*(d.x+0.65*d.y));
+            CGPathCloseSubpath(path);
+            assignPath(_arrows[i-4], path);
+            continue;
+        }
+        const CGFloat fs = kButtons[i].round ? r.size.height * 0.45 : r.size.height * 0.42;
+        _text[i].fontSize = fs;
+        _text[i].frame = CGRectMake(r.origin.x, r.origin.y + (r.size.height - fs * 1.2) / 2, r.size.width, fs * 1.25);
+    }
+    assignPath(_menuShape, pill(_menuRect));
+    const CGFloat mfs = _menuRect.size.height * 0.42;
+    _menuText.fontSize = mfs;
+    _menuText.frame = CGRectMake(_menuRect.origin.x, _menuRect.origin.y + (_menuRect.size.height - mfs * 1.2) / 2,
+                                 _menuRect.size.width, mfs * 1.25);
+    [CATransaction commit];
+    for (int s = 0; s < 2; s++)
+        if (![self stickHeld:s]) { _stickOrigin[s] = _stickPos[s] = _stickHome[s]; }
+    [self redraw];
+#if TARGET_OS_OSX
+    _accessibleMenu.accessibilityFrame = [self.window convertRectToScreen:[self convertRect:_menuRect toView:nil]];
+#else
+    [self updateAccessibility];
+#endif
+}
+
+- (void)layoutOverlay:(CGRect)safe {
+    const CGFloat W = self.bounds.size.width, H = self.bounds.size.height;
     const CGFloat u = fmin(CGRectGetWidth(safe) / 12.5, fmax(40.0, fmin(W, H) * 0.085));   /* face button size */
     const CGFloat L = CGRectGetMinX(safe) + 0.3 * u, R = CGRectGetMaxX(safe) - 0.3 * u;
     const CGFloat T = CGRectGetMinY(safe) + 0.3 * u, B = CGRectGetMaxY(safe) - 0.3 * u;
@@ -195,29 +248,51 @@ enum { ROLE_LSTICK = -2, ROLE_RSTICK = -1 };   /* >= 0: a button index */
     const CGFloat su = 0.6 * u;
     _rect[14] = CGRectMake(_stickHome[0].x + _stickRadius + 0.2 * u, B - su, su, su);
     _rect[15] = CGRectMake(_stickHome[1].x - _stickRadius - 0.2 * u - su, B - su, su, su);
+}
 
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    for (int i = 0; i < NBUTTONS; i++) {
-        const CGRect r = _rect[i];
-        assignPath(_shape[i], kButtons[i].round ? oval(r) : pill(r));
-        const CGFloat fs = kButtons[i].round ? r.size.height * 0.45 : r.size.height * 0.42;
-        _text[i].fontSize = fs;
-        _text[i].frame = CGRectMake(r.origin.x, r.origin.y + (r.size.height - fs * 1.2) / 2, r.size.width, fs * 1.25);
+// A dedicated controller has room for aligned D-pad and face-button diamonds
+// and a lower row of sticks. All coordinates use the panel's own safe area.
+static CGRect centered(CGPoint center, CGFloat w, CGFloat h) {
+    return CGRectMake(center.x-w/2, center.y-h/2, w, h);
+}
+
+- (void)layoutSeparatePanel:(CGRect)safe {
+    CGFloat w = CGRectGetWidth(safe), h = CGRectGetHeight(safe);
+    CGFloat u = MIN(60, MIN(w/8.9, h/6.1));
+    CGFloat left = CGRectGetMinX(safe), top = CGRectGetMinY(safe), middle = CGRectGetMidX(safe);
+    CGFloat inset = MIN(18, u*0.25), sw = u*1.36, sh = u*0.78;
+    CGFloat right = CGRectGetMaxX(safe);
+    _rect[8]  = CGRectMake(left+inset, top+inset, sw, sh);
+    _rect[9]  = CGRectOffset(_rect[8], sw+0.16*u, 0);
+    _rect[10] = CGRectMake(right-inset-sw, top+inset, sw, sh);
+    _rect[11] = CGRectOffset(_rect[10], -sw-0.16*u, 0);
+    _menuRect = centered(CGPointMake(middle, top+inset+sh/2), 1.40*u, 0.65*u);
+    CGFloat y = top+h*0.45;
+    CGFloat xLeft = left+w*0.235, xRight = right-w*0.235, step = u*0.99;
+
+    for (int i=0; i<4; i++) {
+        _rect[i] = centered(CGPointMake(xRight+kDirections[i].x*step, y+kDirections[i].y*step), u, u);
+        _rect[i+4] = centered(CGPointMake(xLeft+kDirections[i].x*step, y+kDirections[i].y*step), u, u);
     }
-    assignPath(_menuShape, pill(_menuRect));
-    const CGFloat mfs = _menuRect.size.height * 0.42;
-    _menuText.fontSize = mfs;
-    _menuText.frame = CGRectMake(_menuRect.origin.x, _menuRect.origin.y + (_menuRect.size.height - mfs * 1.2) / 2,
-                                 _menuRect.size.width, mfs * 1.25);
-    [CATransaction commit];
-    for (int s = 0; s < 2; s++)
-        if (![self stickHeld:s]) { _stickOrigin[s] = _stickPos[s] = _stickHome[s]; }
-    [self redraw];
+    CGFloat cy = top+inset+sh+0.55*u;
+    _rect[12] = centered(CGPointMake(middle-0.87*u,cy), 1.55*u, 0.64*u);
+    _rect[13] = centered(CGPointMake(middle+0.87*u,cy), 1.55*u, 0.64*u);
+    _stickRadius = u*0.92;
+    CGFloat sy = CGRectGetMaxY(safe)-_stickRadius-inset;
+    _stickHome[0] = CGPointMake(xLeft,sy);
+    _stickHome[1] = CGPointMake(xRight,sy);
+    _rect[14] = centered(CGPointMake(xLeft+1.52*u,sy), 0.70*u, 0.70*u);
+    _rect[15] = centered(CGPointMake(xRight-1.52*u,sy), 0.70*u, 0.70*u);
+}
+
+- (void)setSeparatePanel:(BOOL)separatePanel {
+    if (_separatePanel == separatePanel) return;
+    _separatePanel = separatePanel;
+    [self resetTouches];
 #if TARGET_OS_OSX
-    _accessibleMenu.accessibilityFrame = [self.window convertRectToScreen:[self convertRect:_menuRect toView:nil]];
+    self.needsLayout = YES;
 #else
-    [self updateAccessibility];
+    [self setNeedsLayout];
 #endif
 }
 
@@ -351,7 +426,8 @@ static int16_t stick_axis(CGFloat delta, CGFloat radius) {
     if (_menuOnly == menuOnly) return;
     _menuOnly = menuOnly;
     [self resetTouches];
-    for (int i = 0; i < NBUTTONS; i++) _shape[i].hidden = _text[i].hidden = menuOnly;
+    for (int i = 0; i < NBUTTONS; i++) { _shape[i].hidden = menuOnly; _text[i].hidden = menuOnly; }
+    for (int d = 0; d < 4; d++) _arrows[d].hidden = menuOnly;
     for (int s = 0; s < 2; s++) _stickBase[s].hidden = _stickKnob[s].hidden = menuOnly;
 #if !TARGET_OS_OSX
     [self updateAccessibility];

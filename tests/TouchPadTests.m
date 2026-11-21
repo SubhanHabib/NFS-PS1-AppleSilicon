@@ -53,6 +53,29 @@ int main(void) {
         assert(buttons == 0);
         [pad beginContact:@2 at:CGPointMake(437, 56)];
         assert(menuCount == 1);
+
+        // A portrait controller panel and the same controls on a wider folded display.
+        pad.menuOnly = NO;
+        pad.separatePanel = YES;
+        [pad setFrameSize:NSMakeSize(402, 437)];
+        [pad layout];
+        [pad beginContact:@1 at:CGPointMake(50, 197)];  // Left
+        [pad beginContact:@2 at:CGPointMake(308, 241)]; // Cross
+        [pad publish];
+        assert(buttons == ((1 << 6) | (1 << 0)));
+        [pad moveContact:@1 to:CGPointMake(139, 197)]; // Right
+        [pad publish];
+        assert(buttons == ((1 << 7) | (1 << 0)));
+        [pad beginContact:@3 at:CGPointMake(94, 384)];
+        [pad moveContact:@3 to:CGPointMake(145, 384)];
+        [pad publish];
+        assert(lx == INT16_MAX);
+
+        [pad setFrameSize:NSMakeSize(669, 456)];
+        [pad layout];
+        assert(buttons == 0 && lx == 0 && ly == 0 && rx == 0 && ry == 0);
+        [pad beginContact:@1 at:CGPointMake(334, 38)]; // Menu
+        assert(menuCount == 2);
     }
     return 0;
 }

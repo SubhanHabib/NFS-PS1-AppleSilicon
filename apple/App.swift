@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 struct PS1Launcher: App {
     @StateObject var library=Library()
     #if os(iOS)
-    @UIApplicationDelegateAdaptor(PlayOrientation.self) private var orientation
+    @UIApplicationDelegateAdaptor(TabletPlayOrientation.self) private var orientation
     #endif
     @Environment(\.scenePhase) var phase
     var body: some Scene {

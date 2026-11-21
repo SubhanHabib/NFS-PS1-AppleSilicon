@@ -4,7 +4,7 @@ import GameController
 #if os(iOS)
 import UIKit
 
-final class PlayOrientation: NSObject, UIApplicationDelegate {
+final class TabletPlayOrientation: NSObject, UIApplicationDelegate {
     static var allowed: UIInterfaceOrientationMask = .all
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
@@ -22,6 +22,7 @@ final class PlayOrientation: NSObject, UIApplicationDelegate {
 private struct TouchSurface {
     let library: Library
     let menuOnly: Bool
+    let separatePanel: Bool
     let inactive: Bool
     let openMenu: () -> Void
 
@@ -35,6 +36,7 @@ private struct TouchSurface {
 
     private func update(_ pad: PS1TouchPad) {
         pad.onMenu = openMenu
+        pad.separatePanel = separatePanel
         pad.menuOnly = menuOnly
         if pad.isHidden != inactive {
             pad.resetTouches()
@@ -107,31 +109,71 @@ struct GameScreen: View {
         }
     }
 
-    var body: some View {
-        ZStack {
-            Color.black
-            if let picture = library.picture {
-                gameDisplay(picture)
-                    .aspectRatio(4.0/3.0, contentMode: .fit)
-                    .accessibilityLabel("Game display")
-            }
-            TouchSurface(library: library, menuOnly: menuOnly, inactive: menuOpen || phase != .active) {
-                menuOpen = true
+    @ViewBuilder private var picture: some View {
+        if let frame = library.picture {
+            gameDisplay(frame)
+                .aspectRatio(4.0/3.0, contentMode: .fit)
+                .accessibilityLabel("Game display")
+        }
+    }
+
+    private func controls(separate: Bool) -> some View {
+        TouchSurface(library: library, menuOnly: separate ? Self.touchPadOverride == "0" : menuOnly,
+                     separatePanel: separate, inactive: menuOpen || phase != .active) { menuOpen = true }
+    }
+
+    #if os(iOS)
+    private func split(in proxy: GeometryProxy) -> (top: CGFloat, bottom: CGFloat)? {
+        let size = proxy.size
+        if #available(iOS 27.1, *) {
+            let bounds = CGRect(origin: .zero, size: size)
+            for division in proxy.reservedRegions(kind: .division) {
+                let hinge = division.frame.intersection(bounds)
+                if !hinge.isNull, hinge.width > hinge.height, hinge.minY > 0, hinge.maxY < size.height {
+                    return (hinge.minY, hinge.maxY)
+                }
             }
         }
+        guard size.height > size.width else { return nil }
+        return (size.height / 2, size.height / 2)
+    }
+    #endif
+
+    var body: some View {
         #if os(iOS)
+        let surface = GeometryReader { proxy in
+            let panel = split(in: proxy)
+            let size = proxy.size
+            let top = panel?.top ?? size.height
+            let bottom = panel?.bottom ?? 0
+            ZStack(alignment: .topLeading) {
+                Color.black
+                picture
+                    .frame(width: size.width, height: top)
+                ZStack {
+                    if panel != nil { Color(white: 0.065) }
+                    controls(separate: panel != nil)
+                }
+                .frame(width: size.width, height: max(0, size.height - bottom))
+                .offset(y: bottom)
+            }
+        }
         .ignoresSafeArea()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        #else
+        let surface = ZStack { Color.black; picture; controls(separate: false) }
         #endif
+        surface
         .onAppear {
             updateController()
             #if os(iOS)
-            if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            if UIDevice.current.userInterfaceIdiom == .pad,
+               let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
                 .first(where: { $0.keyWindow != nil }) {
                 gameScene = scene
                 originalOrientation = scene.interfaceOrientation
-                PlayOrientation.set(.landscape, preferred: .landscape, in: scene)
+                TabletPlayOrientation.set(.landscape, preferred: .landscape, in: scene)
             }
             #endif
         }
@@ -141,7 +183,7 @@ struct GameScreen: View {
             if let scene = gameScene {
                 let preferred: UIInterfaceOrientationMask = originalOrientation == .unknown ? .all :
                     UIInterfaceOrientationMask(rawValue: 1 << originalOrientation.rawValue)
-                PlayOrientation.set(.all, preferred: preferred, in: scene)
+                TabletPlayOrientation.set(.all, preferred: preferred, in: scene)
             }
             #endif
         }
