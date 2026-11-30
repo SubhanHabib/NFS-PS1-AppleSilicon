@@ -80,3 +80,18 @@ fragment half4 screenColor(ScreenVertex in [[stage_in]], texture2d<half> image [
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     return half4(image.sample(s,in.uv).rgb,1);
 }
+
+// Original pixels: each PS1 pixel stays a crisp block, but edges between blocks are
+// blended over one screen pixel, so non-integer scaling does not shimmer or look uneven.
+fragment half4 screenSharp(ScreenVertex in [[stage_in]], texture2d<half> image [[texture(0)]],
+                           constant float2 &scale [[buffer(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float2 size = float2(image.get_width(), image.get_height());
+    float2 texel = in.uv * size;
+    float2 base = floor(texel);
+    float2 d = fract(texel) - 0.5;
+    float2 k = max(scale, 1.0);
+    float2 range = 0.5 - 0.5 / k;
+    float2 f = (d - clamp(d, -range, range)) * k + 0.5;
+    return half4(image.sample(s, (base + f) / size).rgb, 1);
+}

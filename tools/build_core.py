@@ -47,11 +47,11 @@ def build(work,sdk,titles,jobs):
         name=slug+'_'+src.stem
         obj=objects/(name+'.o')
         if src.name=='map.c':
-            run(['xcrun','clang',*target,*inc,'-O1','-c',src,'-o',obj])
+            run(['xcrun','clang',*target,*inc,os.environ.get('PS1_OPT','-O2'),'-c',src,'-o',obj])
         else:
             code=asm/(name+'.s')
             if not code.exists() or code.stat().st_mtime < max(src.stat().st_mtime,Path(__file__).stat().st_mtime,(ROOT/'tools/native_core.py').stat().st_mtime):
-                run(['xcrun','clang',*flags('macosx'),*inc,'-DHAVE_LIBRETRO','-DDRC_DISABLE','-DNDEBUG','-O1','-S',src,'-o',code])
+                run(['xcrun','clang',*flags('macosx'),*inc,'-DHAVE_LIBRETRO','-DDRC_DISABLE','-DNDEBUG',os.environ.get('PS1_OPT','-O2'),'-S',src,'-o',code])
                 # Emit generic CPU text. Mach-O load commands come from the final target.
                 code.write_text('\n'.join(line for line in code.read_text().splitlines() if '.build_version' not in line and '.subsections_via_symbols' not in line)+'\n')
             run(['xcrun','clang',*target,'-c',code,'-o',obj])

@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <inttypes.h>
+#include <time.h>
+static double *spent;
+static int cmp(const void *a,const void *b){double x=*(const double*)a,y=*(const double*)b;return x<y?-1:x>y;}
 static uint64_t audible,frames;
 static int peak;
 extern uint16_t ps_test_steer(unsigned frame);
@@ -26,8 +29,11 @@ int main(int argc,char **argv) {
     int drive=getenv("PS1_DRIVE") && !strcmp(argv[1],"high-stakes");
     const char *record=getenv("PS1_PCM");
     if(record && !(audioFile=fopen(record,"wb"))) return 2;
+    spent=calloc(total,sizeof(double));
+    int from=getenv("PS1_TIME_FROM")?atoi(getenv("PS1_TIME_FROM")):0;
     for(int i=0;i<total;i++) {
         frameIndex=i;
+        struct timespec t0,t1; clock_gettime(CLOCK_MONOTONIC_RAW,&t0);
         unsigned mask=0;
         for(int j=6;j<argc;j++) {
             unsigned a,b,m;
@@ -36,6 +42,8 @@ int main(int argc,char **argv) {
         }
         if(drive && i>=8050) mask |= ps_test_steer(i);
         if(!ps_frame(mask)) {fprintf(stderr,"frame %d: %s\n",i,ps_error());return 1;}
+        clock_gettime(CLOCK_MONOTONIC_RAW,&t1);
+        spent[i]=(t1.tv_sec-t0.tv_sec)*1e3+(t1.tv_nsec-t0.tv_nsec)/1e6;
         if((i+1==total || (every && (i+1)%every==0)) && ps_width()) {
             char path[4096]; snprintf(path,sizeof(path),"%s/frame-%05d.ppm",argv[3],i+1);
             FILE *f=fopen(path,"wb"); if(!f)return 2;
@@ -47,6 +55,11 @@ int main(int argc,char **argv) {
         }
     }
     printf("%d frames | %ux%u | %"PRIu64" stereo frames | %"PRIu64" nonzero samples | peak %d\n",total,ps_width(),ps_height(),frames,audible,peak);
+    if(from<total) {
+        int n=total-from; double sum=0; for(int i=from;i<total;i++) sum+=spent[i];
+        qsort(spent+from,n,sizeof(double),cmp);
+        printf("frame time %d..%d: mean %.3f ms | p50 %.3f | p95 %.3f | p99 %.3f | max %.3f\n",from,total,sum/n,spent[from+n/2],spent[from+n*95/100],spent[from+n*99/100],spent[total-1]);
+    }
     if(audioFile) fclose(audioFile);
     ps_end();
 }

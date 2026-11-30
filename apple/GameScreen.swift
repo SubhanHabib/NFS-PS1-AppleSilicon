@@ -1,4 +1,5 @@
 import SwiftUI
+import RecompLauncherUI
 import RecompGamepadUI
 import GameController
 
@@ -23,8 +24,13 @@ final class TabletPlayOrientation: NSObject, UIApplicationDelegate {
 struct GameScreen: View {
     @EnvironmentObject private var library: Library
     @Environment(\.scenePhase) private var phase
-    @AppStorage("temporalUpscaling") private var temporalEnabled = false
-    @State private var temporalFailed = false
+    @AppStorage(DisplaySettings.render) private var renderScale = DisplaySettings.defaultRender
+    @AppStorage(DisplaySettings.metalFX) private var metalFX = "off"
+    @AppStorage(DisplaySettings.output) private var outputScale = 0
+    @AppStorage(PerformanceStats.settingKey) private var showStats = false
+    // NFS_PERF_STATS=1 (tests): show the stats without changing the saved setting.
+    private static let forceStats = ProcessInfo.processInfo.environment["NFS_PERF_STATS"] == "1"
+    @State private var upscaleFailed = false
     @State private var menuOpen = false
     @State private var hasController = false
     #if os(iOS)
@@ -54,21 +60,9 @@ struct GameScreen: View {
     }
 
     @ViewBuilder private func gameDisplay(_ frame: VideoFrame) -> some View {
-        #if canImport(MetalFX)
-        if temporalEnabled && TemporalUpscaler.supported && !temporalFailed {
-            TemporalDisplay(frame: frame) {
-                temporalFailed = true
-                library.setEnhancedVideo(false)
-            }
-        } else { originalPixels(frame) }
-        #else
-        originalPixels(frame)
-        #endif
-    }
-
-    @ViewBuilder private func originalPixels(_ frame: VideoFrame) -> some View {
-        if let image = frame.image {
-            Image(decorative: image, scale: 1).interpolation(.none).resizable()
+        GameDisplay(mode: upscaleFailed ? .sharp : DisplaySettings.mode(metalFX: metalFX, output: outputScale)) {
+            upscaleFailed = true
+            library.setEnhancedVideo(renderScale == 2)
         }
     }
 
@@ -118,20 +112,59 @@ struct GameScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in updateController() }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in updateController() }
         .onChange(of: menuOpen) { library.setMenuOpen($0) }
-        .alert(game.title, isPresented: $menuOpen) {
-            Button("Return to game", role: .cancel) {}
-            if TemporalUpscaler.supported {
-                Button(temporalEnabled && !temporalFailed ? "Use original pixels" : "Enable MetalFX Temporal (2×)") {
-                    temporalEnabled = !temporalEnabled || temporalFailed
-                    temporalFailed = false
-                    library.setEnhancedVideo(temporalEnabled)
-                }
-            }
-            Button("Library") { library.stop() }
-        } message: {
-            if temporalFailed || !TemporalUpscaler.supported {
-                Text("MetalFX Temporal is unavailable. Using original pixels.")
+        .overlay {
+            if showStats || Self.forceStats { PerformanceStats().allowsHitTesting(false) }
+        }
+        .overlay {
+            if menuOpen {
+                ConsoleLauncher(.ps1, title: game.title, items: menuItems,
+                                message: upscaleFailed ? "MetalFX stopped working. Using original pixels." : "", menu: true)
             }
         }
+    }
+
+    // Picture settings. Each tap moves to the next choice. The menu stays open so you can see it.
+    private func applyVideo() {
+        upscaleFailed = false
+        library.setEnhancedVideo(DisplaySettings.enhanced(render: renderScale, metalFX: metalFX))
+    }
+    private var metalFXChoices: [String] {
+        ["off"] + (SpatialUpscaler.supported ? ["spatial"] : []) + (TemporalUpscaler.supported ? ["temporal"] : [])
+    }
+    private var metalFXName: String {
+        switch metalFX { case "spatial": return "Spatial"; case "temporal": return "Temporal"; default: return "Off" }
+    }
+    private var outputName: String {
+        switch outputScale { case 2: return "2× (480p)"; case 3: return "3× (720p)"; case 4: return "4× (960p)"; default: return "Full screen" }
+    }
+
+    private var menuItems: [LauncherItem] {
+        var rows = [LauncherItem("resume", "Return to game", icon: "play.fill") { menuOpen = false }]
+        let temporal = metalFX == "temporal"
+        rows.append(LauncherItem("render", renderScale == 2 || temporal ? "Render: 2× (sharper 3D)" : "Render: 1× (original)",
+                                 icon: "square.resize") {
+            renderScale = renderScale == 2 || temporal ? 1 : 2
+            // Temporal needs 2×. Going to 1× switches to Spatial.
+            if renderScale == 1, temporal { metalFX = SpatialUpscaler.supported ? "spatial" : "off" }
+            applyVideo()
+        })
+        if metalFXChoices.count > 1 {
+            rows.append(LauncherItem("metalfx", "MetalFX: " + metalFXName, icon: "wand.and.stars") {
+                let list = metalFXChoices
+                metalFX = list[((list.firstIndex(of: metalFX) ?? 0) + 1) % list.count]
+                applyVideo()
+            })
+        }
+        if metalFX == "spatial", SpatialUpscaler.supported {
+            rows.append(LauncherItem("output", "Output: " + outputName, icon: "display") {
+                let list = [0, 2, 3, 4]
+                outputScale = list[((list.firstIndex(of: outputScale) ?? 0) + 1) % list.count]
+            })
+        }
+        rows.append(LauncherItem("stats", "Performance stats: " + (showStats ? "On" : "Off"), icon: "chart.bar.xaxis") {
+            showStats.toggle()
+        })
+        rows.append(LauncherItem("library", "Library", icon: "rectangle.stack") { menuOpen = false; library.stop() })
+        return rows
     }
 }

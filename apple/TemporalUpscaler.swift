@@ -147,6 +147,51 @@ final class TemporalUpscaler {
     }
 }
 
+// MetalFX Spatial: upscales one frame to the chosen output size. No history, so it is cheap.
+final class SpatialUpscaler {
+    static let supported = MTLCreateSystemDefaultDevice().map { MTLFXSpatialScalerDescriptor.supportsDevice($0) } ?? false
+    let scaler: MTLFXSpatialScaler
+    let output: MTLTexture
+    private let input: MTLTexture
+    private var previousSerial: UInt64?
+
+    init(device: MTLDevice, frame: VideoFrame, width: Int, height: Int) throws {
+        let d = MTLFXSpatialScalerDescriptor()
+        d.inputWidth = frame.width; d.inputHeight = frame.height
+        d.outputWidth = width; d.outputHeight = height
+        d.colorTextureFormat = .bgra8Unorm
+        d.outputTextureFormat = .bgra8Unorm
+        d.colorProcessingMode = .perceptual
+        guard let scaler = d.makeSpatialScaler(device: device) else { throw UpscaleError.unavailable }
+        self.scaler = scaler
+        let i = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: frame.width, height: frame.height, mipmapped: false)
+        i.storageMode = .shared; i.usage = scaler.colorTextureUsage.union(.shaderRead)
+        let o = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+        o.storageMode = .private; o.usage = scaler.outputTextureUsage.union([.shaderRead, .pixelFormatView])
+        guard let input = device.makeTexture(descriptor: i), let out = device.makeTexture(descriptor: o),
+              let view = out.makeTextureView(pixelFormat: .bgra8Unorm_srgb) else { throw UpscaleError.unavailable }
+        self.input = input; output = view
+        scaler.colorTexture = input; scaler.outputTexture = out
+        scaler.inputContentWidth = frame.width; scaler.inputContentHeight = frame.height
+    }
+
+    func fits(_ frame: VideoFrame, width: Int, height: Int) -> Bool {
+        frame.width == input.width && frame.height == input.height && width == output.width && height == output.height
+    }
+
+    // Call only while previous GPU work has completed.
+    func encode(_ frame: VideoFrame, on command: MTLCommandBuffer) {
+        guard frame.serial != previousSerial else { return }
+        frame.pixels.withUnsafeBytes { raw in
+            input.replace(region: MTLRegionMake2D(0,0,frame.width,frame.height), mipmapLevel: 0,
+                          withBytes: raw.baseAddress!, bytesPerRow: frame.width*4)
+        }
+        scaler.encode(commandBuffer: command)
+        previousSerial = frame.serial
+    }
+}
+
 #else
 enum TemporalUpscaler { static let supported = false }
+enum SpatialUpscaler { static let supported = false }
 #endif

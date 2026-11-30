@@ -33,6 +33,9 @@ uint64_t ps_video_serial(void) { return video_serial; }
 unsigned ps_sample_grid(void) { return sample_grid; }
 static uint32_t pixels[1024*512];
 static PSAudio output;
+static retro_audio_buffer_status_callback_t buffer_status;
+static double fps = 60;
+static unsigned skipped;
 #ifndef PS_REFERENCE
 extern int ps_select_module(const char *);
 extern void ps_clear_module(void);
@@ -53,6 +56,9 @@ static bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_CAN_DUPE: *(bool *)data=true; return true;
         case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: return *(enum retro_pixel_format *)data==RETRO_PIXEL_FORMAT_XRGB8888;
         case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS: return true;
+        case RETRO_ENVIRONMENT_SET_AUDIO_BUFFER_STATUS_CALLBACK:
+            buffer_status = data ? ((struct retro_audio_buffer_status_callback *)data)->callback : NULL;
+            return true;
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             *(bool *)data = video_option_changed;
             video_option_changed = false;
@@ -64,6 +70,9 @@ static bool environment(unsigned cmd, void *data) {
             else if(!strcmp(v->key,"pcsx_rearmed_bios")) v->value="HLE";
             else if(!strcmp(v->key,"pcsx_rearmed_memcard1")) v->value="serial";
             else if(!strcmp(v->key,"pcsx_rearmed_memcard2")) v->value="disabled";
+            // The host decides when to skip (see ps_frame_ex). At most 3 in a row.
+            else if(!strcmp(v->key,"pcsx_rearmed_frameskip_type")) v->value="auto";
+            else if(!strcmp(v->key,"pcsx_rearmed_frameskip_interval")) v->value="3";
             else return false;
             return true;
         }
@@ -71,7 +80,8 @@ static bool environment(unsigned cmd, void *data) {
     }
 }
 static void video(const void *data,unsigned w,unsigned h,size_t pitch) {
-    if(!data || !w || !h || w>1024 || h>512 || pitch<w*4) return;
+    if(!data) { ++skipped; return; }
+    if(!w || !h || w>1024 || h>512 || pitch<w*4) return;
     width=w; height=h;
     ++video_serial;
 #ifndef PS_REFERENCE
@@ -96,7 +106,7 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     if(!ps_select_module(module)) {strcpy(error,"No native module for this revision");return 0;}
 #endif
     if(setjmp(fault)) return 0;
-    output=audio; pad=0; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
+    output=audio; pad=0; buffer_status=NULL; skipped=0; fps=60; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
     ps_set_sticks(0,0,0,0);
     dualshock=!strcmp(module,"high-stakes");
     retro_set_environment(environment);
@@ -110,11 +120,18 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
         // PCSX-ReARMed's DualShock subclass. Original fixture discs poll a standard pad.
         unsigned controller=dualshock ? RETRO_DEVICE_SUBCLASS(RETRO_DEVICE_ANALOG,1) : RETRO_DEVICE_JOYPAD;
         retro_set_controller_port_device(0,controller);
+        struct retro_system_av_info av;
+        retro_get_system_av_info(&av);
+        fps = av.timing.fps > 1 ? av.timing.fps : 60;
     }
     return loaded;
 }
-int ps_frame(uint16_t buttons) {
+double ps_fps(void) { return fps; }
+unsigned ps_skipped_frames(void) { return skipped; }
+int ps_frame(uint16_t buttons) { return ps_frame_ex(buttons, 0); }
+int ps_frame_ex(uint16_t buttons, int skipVideo) {
     if(!loaded || error[0] || setjmp(fault)) return 0;
+    if(buffer_status) buffer_status(true, skipVideo ? 0 : 100, skipVideo != 0);
     pad=buttons;
     if(!dualshock) {
         if(sticks[0][0]<-11468) pad |= 1u<<RETRO_DEVICE_ID_JOYPAD_LEFT;

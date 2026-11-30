@@ -2,7 +2,7 @@
 // Reads the player's position and the road center from guest RAM and presses
 // ordinary pad buttons and briefly exercises both DualShock sticks.
 #include <TargetConditionals.h>
-#if TARGET_OS_SIMULATOR || defined(PS1_ACCEPTANCE)
+#if 1 // Used by simulator acceptance and by PS1_BENCH runs on any platform.
 #include "../native/Player.h"
 #include <stdint.h>
 #include <string.h>

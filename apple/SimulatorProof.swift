@@ -1,4 +1,3 @@
-#if targetEnvironment(simulator)
 import Foundation
 import ImageIO
 import CoreGraphics
@@ -19,6 +18,7 @@ final class SimulatorProof {
         ps_test_reset()
         title=id
         enabled=env["PS1_EVIDENCE"]=="1"; steering=id=="high-stakes" && env["PS1_TEST_DRIVE"]=="1"
+        // Bench runs drive the race too, but write no evidence.
         batch=enabled ? min(12,max(1,Int(env["PS1_TEST_BATCH"] ?? "") ?? 1)) : 1
         dir=FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("PS1-Proof/"+id)
         route=(env["PS1_TEST_PAD"] ?? "").split(separator:",").compactMap { token in
@@ -30,9 +30,11 @@ final class SimulatorProof {
         if enabled {try? fm.createDirectory(at:dir,withIntermediateDirectories:true)}
     }
     func buttons(_ index:Int)->UInt16 {
+        #if targetEnvironment(simulator)
         if enabled && title=="high-stakes" && (index==2000 || index==9200) {
             ps_test_audio(dir.appendingPathComponent(index==2000 ? "menu.pcm" : "race.pcm").path)
         }
+        #endif
         if enabled && index%15==0 {
             let url=dir.appendingPathComponent("test-pad")
             manual=(try? String(contentsOf:url,encoding:.utf8)).flatMap { UInt16($0.trimmingCharacters(in:.whitespacesAndNewlines),radix:16) }
@@ -53,4 +55,3 @@ final class SimulatorProof {
         CGImageDestinationAddImage(dest,image,nil);CGImageDestinationFinalize(dest)
     }
 }
-#endif

@@ -1,4 +1,5 @@
 import SwiftUI
+import RecompLauncherUI
 import UniformTypeIdentifiers
 
 @main
@@ -22,9 +23,20 @@ struct PS1Launcher: App {
 struct Launcher: View {
     @EnvironmentObject var library: Library
     @State private var picker=false
-    #if targetEnvironment(simulator)
     @State private var didTestLaunch = false
-    #endif
+    private var entries: [LauncherItem] {
+        var rows = library.installed.map { game in
+            LauncherItem(game.id, "Play " + game.title, playable: true) { library.play(game) }
+        }
+        rows.append(LauncherItem("import", "Import disc folder", detail: "Choose a folder with the CUE and all its BIN tracks.", icon: "folder.badge.plus") { picker = true })
+        #if os(iOS)
+        rows += library.localDiscFolders.map { folder in
+            LauncherItem(folder.path, "Import " + folder.lastPathComponent, icon: "folder") { library.importDisc(folder) }
+        }
+        #endif
+        rows += library.catalog.map { LauncherItem("module-" + $0.id, $0.title, detail: $0.boot, icon: "cpu", group: "System") }
+        return rows
+    }
     var body: some View {
         if let revision=library.playing {
             GameScreen(game:revision)
@@ -33,43 +45,12 @@ struct Launcher: View {
             #endif
         }
         else {
-            NavigationStack {
-                List {
-                    Section("On this device") {
-                        if library.installed.isEmpty { Text("Your disc library is empty.").foregroundStyle(.secondary) }
-                        ForEach(library.installed) { game in
-                            Button { library.play(game) } label: {
-                                HStack {Text(game.title); Spacer(); Image(systemName:"play.fill")}
-                            }.accessibilityLabel("Play "+game.title)
-                        }
-                    }
-                    Section {
-                        Button {picker=true} label: {Label("Import disc folder",systemImage:"folder.badge.plus")}
-                        if let progress=library.progress {ProgressView(value:progress)}
-                        if !library.message.isEmpty { Text(library.message).font(.callout) }
-                    } footer: {Text("Choose the folder containing one CUE sheet and all its BIN tracks.")}
-                    #if os(iOS)
-                    if !library.localDiscFolders.isEmpty {
-                        Section("Disc folders in Files › NFS PS1") {
-                            ForEach(library.localDiscFolders,id:\.self) {folder in
-                                Button("Import "+folder.lastPathComponent) {library.importDisc(folder)}
-                            }
-                        }
-                    }
-                    #endif
-                    Section("Native modules in this build") {
-                        ForEach(library.catalog) {v in VStack(alignment:.leading,spacing:3) {
-                            Text(v.title);Text(v.boot).font(.caption.monospaced()).foregroundStyle(.secondary)
-                        }}
-                    }
-                }
-                .disabled(library.progress != nil || library.launching)
-                .navigationTitle("PS1 Disc Library")
-                #if os(iOS)
-                .onAppear {library.discoverFileSharingFolders()}
-                .onReceive(NotificationCenter.default.publisher(for:UIApplication.didBecomeActiveNotification)) {_ in library.discoverFileSharingFolders()}
-                #endif
-            }
+            ConsoleLauncher(.ps1, items: entries, message: library.message, progress: library.progress,
+                            busy: picker || library.progress != nil || library.launching)
+            #if os(iOS)
+            .onAppear { library.discoverFileSharingFolders() }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in library.discoverFileSharingFolders() }
+            #endif
             #if os(iOS)
             .sheet(isPresented:$picker) {
                 DiscFolderPicker { url in
@@ -85,7 +66,6 @@ struct Launcher: View {
                 }
             }
             #endif
-            #if targetEnvironment(simulator)
             .onAppear {
                 if !didTestLaunch, let id=ProcessInfo.processInfo.environment["PS1_TEST_LAUNCH"],
                    let game=library.installed.first(where: {$0.id==id}) {
@@ -93,7 +73,6 @@ struct Launcher: View {
                     library.play(game)
                 }
             }
-            #endif
         }
     }
 }

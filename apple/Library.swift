@@ -2,6 +2,7 @@ import Foundation
 import Darwin
 import SwiftUI
 import GameController
+import RecompGamepadUI
 #if os(iOS)
 import AVFAudio
 #endif
@@ -17,14 +18,13 @@ final class Library: ObservableObject {
     let catalog: [Revision]
     let library: URL
     private let worker = DispatchQueue(label:"org.nfsrecomp.ps1.game",qos:.userInteractive)
-    private var timer: DispatchSourceTimer?
     private var menuOpen = false
     private var backgrounded = false
     private var held: UInt16 = 0
     private var touchButtons: UInt16 = 0
     private var touchAxes: (Int16,Int16,Int16,Int16) = (0,0,0,0)
     func setTouchPad(_ buttons:UInt16,_ lx:Int16,_ ly:Int16,_ rx:Int16,_ ry:Int16) {
-        worker.async {
+        game {
             self.touchButtons=buttons
             self.touchAxes=(lx,ly,rx,ry)
         }
@@ -90,7 +90,7 @@ final class Library: ObservableObject {
         }
     }
     func setPad(_ bit: Int, _ down: Bool) {
-        worker.async { if down {self.held |= 1<<bit} else {self.held &= ~(1<<bit)} }
+        game { if down {self.held |= 1<<bit} else {self.held &= ~(1<<bit)} }
     }
     private func physical() -> UInt16 {
         guard let p=GCController.controllers().compactMap({$0.extendedGamepad}).first else {
@@ -110,87 +110,216 @@ final class Library: ObservableObject {
         return inputs.enumerated().reduce(0) { $1.element ? $0 | (1<<$1.offset) : $0 }
     }
     func setEnhancedVideo(_ enabled: Bool) {
-        worker.async { ps_set_enhanced_video(enabled ? 1 : 0) }
+        game { ps_set_enhanced_video(enabled ? 1 : 0) }
     }
     func play(_ revision: Revision) {
         guard !launching,playing==nil,progress==nil else {return}
-        let enhanced = TemporalUpscaler.supported && UserDefaults.standard.bool(forKey: "temporalUpscaling")
+        DisplaySettings.prepare()
+        let enhanced = DisplaySettings.enhanced
         launching=true; message="Verifying "+revision.title+"…"
         worker.async {
             do {
                 let root=self.library.appendingPathComponent(revision.id)
                 let info=try Disc.inspect(root)
                 guard try info.match(self.catalog).id==revision.id else {throw DiscError("Installed revision mismatch.")}
-                let saves=self.library.appendingPathComponent("Cards/"+revision.id)
+                var saves=self.library.appendingPathComponent("Cards/"+revision.id)
+                if let bench=Bench.shared, bench.freshCards { saves=bench.cards }
                 try self.fm.createDirectory(at:saves,withIntermediateDirectories:true)
                 self.resetInput()
                 ps_set_enhanced_video(enhanced ? 1 : 0)
                 guard ps_start(revision.id,root.appendingPathComponent(info.cue).path,saves.path,ps_audio_feed) != 0 else {throw DiscError(String(cString:ps_error()))}
                 #if os(iOS)
-                try? AVAudioSession.sharedInstance().setCategory(.playback)
-                try? AVAudioSession.sharedInstance().setActive(true)
+                let session=AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback)
+                try? session.setPreferredSampleRate(44100)
+                try? session.setPreferredIOBufferDuration(0.010)
+                try? session.setActive(true)
+                DispatchQueue.main.async { self.watchAudioSession() }
                 #endif
                 ps_audio_start()
+                FrameMailbox.shared.reset()
                 DispatchQueue.main.async {self.picture=nil; self.playing=revision; self.launching=false;self.message=""}
-                let timer=DispatchSource.makeTimerSource(queue:self.worker)
-                self.timer=timer
-                self.updateTimer()
-                #if targetEnvironment(simulator)
-                var index=0
-                let proof=SimulatorProof(revision.id)
-                #endif
-                let presentationSlot = DispatchSemaphore(value: 1)
-                var presentedSerial: UInt64?
-                var lastPicture: VideoFrame?
-                timer.setEventHandler { [weak self = self] in
-                    guard let self=self else {return}
-                    let input=self.held | self.touchButtons | self.physical()
-                    #if targetEnvironment(simulator)
-                    for _ in 0..<proof.batch {
-                        if ps_frame(input | proof.buttons(index))==0 {self.closeGame(String(cString:ps_error()));return}
-                        index+=1
-                    }
-                    #else
-                    if ps_frame(input)==0 {self.closeGame(String(cString:ps_error()));return}
-                    #endif
-                    let w=Int(ps_width()), h=Int(ps_height())
-                    guard w>0,h>0,let raw=ps_pixels() else {return}
-                    let serial = ps_video_serial()
-                    if lastPicture?.serial != serial {
-                        let frame = VideoFrame(pixels: Data(bytes: raw, count: w*h*4), width: w, height: h,
-                                               grid: Int(ps_sample_grid()), serial: serial)
-                        lastPicture = frame
-                    }
-                    if let frame = lastPicture, presentedSerial != frame.serial,
-                       presentationSlot.wait(timeout: .now()) == .success {
-                        presentedSerial = frame.serial
-                        DispatchQueue.main.async {
-                            self.picture = frame
-                            presentationSlot.signal()
-                        }
-                    }
-                    #if targetEnvironment(simulator)
-                    if proof.enabled, let image = lastPicture?.image { proof.capture(image, frame: index) }
-                    #endif
-                }
-                timer.resume()
+                self.startLoop(revision)
             } catch {self.closeGame(error.localizedDescription)}
         }
     }
+
+    // MARK: Game thread
+    //
+    // One thread runs the game. It waits for an exact time (mach_wait_until) instead of
+    // a coalescing timer, keeps a fixed 60 Hz grid, nudges that grid to sit halfway
+    // between screen refreshes, and catches up after a late frame by skipping drawing
+    // (game and sound keep running) rather than slowing the game down.
+    // Everything that touches the core goes through game { } so calls stay serial.
+    private let inboxLock = NSLock()
+    private var inbox: [() -> Void] = []
+    private var loopRunning = false
+    private var loopStop = false
+    private let wake = DispatchSemaphore(value: 0)
+
+    private func game(_ job: @escaping () -> Void) {
+        inboxLock.lock()
+        if loopRunning {
+            inbox.append(job); inboxLock.unlock(); wake.signal()
+        } else {
+            inboxLock.unlock(); worker.async(execute: job)
+        }
+    }
+    private func drainInbox() {
+        inboxLock.lock(); let jobs=inbox; inbox=[]; inboxLock.unlock()
+        jobs.forEach { $0() }
+    }
+    private func startLoop(_ revision: Revision) {
+        inboxLock.lock(); loopRunning=true; loopStop=false; inboxLock.unlock()
+        let thread=Thread { [weak self] in self?.runLoop(revision) }
+        thread.name="org.nfsrecomp.ps1.game"
+        thread.qualityOfService = .userInteractive
+        thread.stackSize = 8 << 20
+        thread.start()
+    }
+    private static let ticksPerSecond: Double = {
+        var info=mach_timebase_info_data_t(); mach_timebase_info(&info)
+        return 1e9 * Double(info.denom) / Double(info.numer)
+    }()
+    private static func now() -> Double { Double(mach_absolute_time()) / ticksPerSecond }
+
+    // Ask the scheduler for real-time treatment: wake on time each frame instead of
+    // after the normal timer slack. Needs up to `work` of CPU inside each `period`.
+    private static func makeRealtime(period: Double, work: Double) {
+        var policy = thread_time_constraint_policy_data_t(
+            period: UInt32(period * ticksPerSecond), computation: UInt32(work * ticksPerSecond),
+            constraint: UInt32(period * 0.8 * ticksPerSecond), preemptible: 1)
+        let count = mach_msg_type_number_t(MemoryLayout<thread_time_constraint_policy_data_t>.size / MemoryLayout<integer_t>.size)
+        let result = withUnsafeMutablePointer(to: &policy) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                thread_policy_set(pthread_mach_thread_np(pthread_self()), thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), $0, count)
+            }
+        }
+        if result != KERN_SUCCESS { NSLog("PS1 real-time thread policy failed: \(result)") }
+    }
+
+    private func runLoop(_ revision: Revision) {
+        let legacy = ProcessInfo.processInfo.environment["PS1_LEGACY_PACING"] == "1"
+        let proof=SimulatorProof(revision.id)
+        let bench=Bench.shared
+        let fastUntil = bench?.fastForwardFrames ?? 0
+        var index=0
+        var lastPicture: VideoFrame?
+        let fps = ps_fps()
+        // 59.94 and 60 both lock to a 60 Hz screen. PAL stays at 50.
+        let period = 1.0 / (abs(fps - 60) < 0.5 ? 60.0 : fps)
+        if !legacy && ProcessInfo.processInfo.environment["PS1_NO_REALTIME"] != "1" {
+            Self.makeRealtime(period: period, work: period * 0.5)
+        }
+        var next = Self.now()
+        var workAverage = 0.0   // smoothed time from frame start to the new picture being ready
+        var wasPaused = false
+        bench?.begin(fps: fps)
+        while true {
+            drainInbox()
+            if loopStop { break }
+            if backgrounded || menuOpen {
+                if !wasPaused { ps_audio_pause(1); wasPaused=true; resetInput() }
+                wake.wait()
+                continue
+            }
+            if wasPaused { wasPaused=false; ps_audio_pause(0); next=Self.now() }
+            let start = Self.now()
+            let fast = index < fastUntil
+            var late = (start - next) / period
+            if late > 6 || fast { next = start; late = 0 }   // long stall: start a new grid, no burst
+            // A late loop skips drawing for this frame so the next one is on time.
+            let skip = !legacy && (late >= 1 || fast)
+            let input=held | touchButtons | physical()
+            var batch = 1
+            #if targetEnvironment(simulator)
+            batch = proof.batch
+            #endif
+            var failed = false
+            for _ in 0..<batch {
+                if ps_frame_ex(input | proof.buttons(index), skip ? 1 : 0)==0 { failed=true; break }
+                PerformanceStats.gameFrame(drawn: !skip)
+                index+=1
+            }
+            if failed { closeGame(String(cString:ps_error())); break }
+            let w=Int(ps_width()), h=Int(ps_height())
+            if !skip, w>0, h>0, let raw=ps_pixels() {
+                let serial=ps_video_serial()
+                if lastPicture?.serial != serial {
+                    let frame=VideoFrame(pixels:Data(bytes:raw,count:w*h*4),width:w,height:h,
+                                         grid:Int(ps_sample_grid()),serial:serial)
+                    let first = lastPicture == nil || lastPicture?.width != w || lastPicture?.height != h
+                    lastPicture=frame
+                    FrameMailbox.shared.put(frame)
+                    if first { DispatchQueue.main.async { self.picture=frame } }
+                }
+            }
+            #if targetEnvironment(simulator)
+            if proof.enabled, let image=lastPicture?.image { proof.capture(image,frame:index) }
+            #endif
+            let end = Self.now()
+            if !fast && !skip { workAverage = workAverage == 0 ? end - start : workAverage + (end - start - workAverage) * 0.05 }
+            if !fast { bench?.frame(index: index, work: end-start, late: max(0, start-next), skipped: skip) }
+            if let bench, bench.takePause() {
+                // Test only: the same path as leaving the app, for 3 seconds.
+                DispatchQueue.main.async {
+                    self.suspend(true)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.suspend(false) }
+                }
+            }
+            if bench?.finished == true { bench?.finish(); exit(0) }
+            if fast { continue }
+            next += period
+            if legacy {
+                next = max(next, end)
+            } else if let clock = FrameMailbox.shared.displayClock(), abs(clock.interval - period) < period * 0.01 {
+                // Phase lock: the new picture should be ready halfway between two screen
+                // refreshes, so the screen never races the game for it. On a phone the
+                // frame takes ~8 ms, so locking the start instead lands it on the refresh.
+                var phase = (next + workAverage - clock.last).truncatingRemainder(dividingBy: period)
+                if phase < 0 { phase += period }
+                var error = phase - period / 2
+                if error > period / 2 { error -= period }
+                next -= error * 0.05
+            }
+            let ahead = next - Self.now()
+            if ahead > 0 { mach_wait_until(UInt64(next * Self.ticksPerSecond)) }
+        }
+        inboxLock.lock(); loopRunning=false; let left=inbox; inbox=[]; inboxLock.unlock()
+        left.forEach { $0() }
+    }
     private func closeGame(_ reason:String) {
-        timer?.cancel();timer=nil;menuOpen=false;resetInput();ps_end();ps_audio_stop()
+        inboxLock.lock(); loopStop=true; inboxLock.unlock(); wake.signal()
+        menuOpen=false;resetInput();ps_end();ps_audio_stop()
+        FrameMailbox.shared.reset()
         DispatchQueue.main.async {self.playing=nil;self.picture=nil;self.launching=false;self.message=reason}
     }
-    func stop() {worker.async {self.closeGame("")}}
+    func stop() {game {self.closeGame("")}}
     func suspend(_ pause:Bool) {
-        worker.async {self.backgrounded=pause; self.updateTimer()}
+        #if os(iOS)
+        if !pause { try? AVAudioSession.sharedInstance().setActive(true) }
+        #endif
+        game {self.backgrounded=pause; if !pause { self.resetInput() }}
     }
+    #if os(iOS)
+    private var audioObservers: [NSObjectProtocol] = []
+    private func watchAudioSession() {
+        guard audioObservers.isEmpty else { return }
+        let center = NotificationCenter.default
+        audioObservers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+            try? AVAudioSession.sharedInstance().setActive(true)
+            self?.game { ps_audio_restart() }
+        })
+        audioObservers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback); try? session.setActive(true)
+            self?.game { ps_audio_stop(); ps_audio_start() }
+        })
+    }
+    #endif
     func setMenuOpen(_ open:Bool) {
-        worker.async {self.menuOpen=open; self.updateTimer()}
-    }
-    private func updateTimer() {
-        guard let timer else {return}
-        resetInput()
-        timer.schedule(deadline:backgrounded || menuOpen ? .distantFuture : .now(),repeating:.nanoseconds(16_683_350))
+        game {self.menuOpen=open; self.resetInput()}
     }
 }
