@@ -1,5 +1,6 @@
 import SwiftUI
 import RecompLauncherUI
+import RecompGamepadUI
 import UniformTypeIdentifiers
 
 @main
@@ -24,6 +25,7 @@ struct Launcher: View {
     @EnvironmentObject var library: Library
     @State private var picker=false
     @State private var didTestLaunch = false
+    @ObservedObject private var touchLayouts = TouchLayouts.shared
     private var entries: [LauncherItem] {
         var rows = library.installed.map { game in
             LauncherItem(game.id, "Play " + game.title, playable: true) { library.play(game) }
@@ -34,6 +36,9 @@ struct Launcher: View {
             LauncherItem(folder.path, "Import " + folder.lastPathComponent, icon: "folder") { library.importDisc(folder) }
         }
         #endif
+        rows.append(LauncherItem("touch", "Touch controls: " + touchLayouts.detail(for: nil),
+                                 detail: "The default for every game. Each game can change it from its menu.",
+                                 icon: "gamecontroller", group: "System") { touchLayouts.cycleDefault() })
         rows += library.catalog.map { LauncherItem("module-" + $0.id, $0.title, detail: $0.boot, icon: "cpu", group: "System") }
         return rows
     }

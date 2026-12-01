@@ -108,7 +108,7 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     if(setjmp(fault)) return 0;
     output=audio; pad=0; buffer_status=NULL; skipped=0; fps=60; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
     ps_set_sticks(0,0,0,0);
-    dualshock=!strcmp(module,"high-stakes");
+    dualshock=ps_module_dualshock(module);
     retro_set_environment(environment);
     retro_set_video_refresh(video); retro_set_audio_sample(sample); retro_set_audio_sample_batch(samples);
     retro_set_input_poll(poll_pad); retro_set_input_state(input);
