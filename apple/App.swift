@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 @main
 struct PS1Launcher: App {
     @StateObject var library=Library()
+    init() { DisplaySettings.registerMenu() }
     #if os(iOS)
     @UIApplicationDelegateAdaptor(TabletPlayOrientation.self) private var orientation
     #endif
@@ -25,7 +26,7 @@ struct Launcher: View {
     @EnvironmentObject var library: Library
     @State private var picker=false
     @State private var didTestLaunch = false
-    @ObservedObject private var touchLayouts = TouchLayouts.shared
+    @ObservedObject private var settingsMenu = SettingsMenu.shared
     private var entries: [LauncherItem] {
         var rows = library.installed.map { game in
             LauncherItem(game.id, "Play " + game.title, playable: true) { library.play(game) }
@@ -36,7 +37,8 @@ struct Launcher: View {
             LauncherItem(folder.path, "Import " + folder.lastPathComponent, icon: "folder") { library.importDisc(folder) }
         }
         #endif
-        rows.append(.touchControls(title: nil, group: "System"))
+        // Picture settings, performance stats and touch controls; the game menu shows the same list.
+        rows += LauncherItem.settings(title: nil, inGame: false)
         rows += library.catalog.map { LauncherItem("module-" + $0.id, $0.title, detail: $0.boot, icon: "cpu", group: "System") }
         return rows
     }

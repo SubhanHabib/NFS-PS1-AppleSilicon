@@ -1,6 +1,7 @@
 import SwiftUI
 import RecompLauncherUI
 import RecompGamepadUI
+import RecompGamepadCore
 import GameController
 
 #if os(iOS)
@@ -30,7 +31,7 @@ struct GameScreen: View {
     @AppStorage(PerformanceStats.settingKey) private var showStats = false
     // NFS_PERF_STATS=1 (tests): show the stats without changing the saved setting.
     private static let forceStats = ProcessInfo.processInfo.environment["NFS_PERF_STATS"] == "1"
-    @ObservedObject private var touchLayouts = TouchLayouts.shared
+    @ObservedObject private var settingsMenu = SettingsMenu.shared
     @State private var upscaleFailed = false
     @State private var menuOpen = false
     @State private var hasController = false
@@ -116,6 +117,11 @@ struct GameScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidConnect)) { _ in updateController() }
         .onReceive(NotificationCenter.default.publisher(for: .GCControllerDidDisconnect)) { _ in updateController() }
         .onChange(of: menuOpen) { library.setMenuOpen($0) }
+        // A picture setting changed in the game menu: apply it now.
+        .onReceive(NotificationCenter.default.publisher(for: .RGPGameSettingsDidChange)) { note in
+            let key = note.userInfo?[RGPGameSettingKeyInfo] as? String
+            if key == DisplaySettings.render || key == DisplaySettings.metalFX { applyVideo() }
+        }
         .overlay {
             if showStats || Self.forceStats { PerformanceStats().allowsHitTesting(false) }
         }
@@ -127,49 +133,18 @@ struct GameScreen: View {
         }
     }
 
-    // Picture settings. Each tap moves to the next choice. The menu stays open so you can see it.
+    // Read the saved values, not @AppStorage, which may not have caught up yet.
     private func applyVideo() {
         upscaleFailed = false
-        library.setEnhancedVideo(DisplaySettings.enhanced(render: renderScale, metalFX: metalFX))
+        let settings = GameSettings.shared
+        let render = settings.value(forKey: DisplaySettings.render, title: nil) as? Int ?? DisplaySettings.defaultRender
+        let upscaler = settings.value(forKey: DisplaySettings.metalFX, title: nil) as? String ?? "off"
+        library.setEnhancedVideo(DisplaySettings.enhanced(render: render, metalFX: upscaler))
     }
-    private var metalFXChoices: [String] {
-        ["off"] + (SpatialUpscaler.supported ? ["spatial"] : []) + (TemporalUpscaler.supported ? ["temporal"] : [])
-    }
-    private var metalFXName: String {
-        switch metalFX { case "spatial": return "Spatial"; case "temporal": return "Temporal"; default: return "Off" }
-    }
-    private var outputName: String {
-        switch outputScale { case 2: return "2× (480p)"; case 3: return "3× (720p)"; case 4: return "4× (960p)"; default: return "Full screen" }
-    }
-
+    // Return, the shared settings list (the same rows as the launcher's settings), then Quit.
     private var menuItems: [LauncherItem] {
-        var rows = [LauncherItem("resume", "Return to game", icon: "play.fill") { menuOpen = false }]
-        let temporal = metalFX == "temporal"
-        rows.append(LauncherItem("render", renderScale == 2 || temporal ? "Render: 2× (sharper 3D)" : "Render: 1× (original)",
-                                 icon: "square.resize") {
-            renderScale = renderScale == 2 || temporal ? 1 : 2
-            // Temporal needs 2×. Going to 1× switches to Spatial.
-            if renderScale == 1, temporal { metalFX = SpatialUpscaler.supported ? "spatial" : "off" }
-            applyVideo()
-        })
-        if metalFXChoices.count > 1 {
-            rows.append(LauncherItem("metalfx", "MetalFX: " + metalFXName, icon: "wand.and.stars") {
-                let list = metalFXChoices
-                metalFX = list[((list.firstIndex(of: metalFX) ?? 0) + 1) % list.count]
-                applyVideo()
-            })
-        }
-        if metalFX == "spatial", SpatialUpscaler.supported {
-            rows.append(LauncherItem("output", "Output: " + outputName, icon: "display") {
-                let list = [0, 2, 3, 4]
-                outputScale = list[((list.firstIndex(of: outputScale) ?? 0) + 1) % list.count]
-            })
-        }
-        rows.append(LauncherItem("stats", "Performance stats: " + (showStats ? "On" : "Off"), icon: "chart.bar.xaxis") {
-            showStats.toggle()
-        })
-        rows.append(.touchControls(title: game.id))
-        rows.append(LauncherItem("library", "Library", icon: "rectangle.stack") { menuOpen = false; library.stop() })
-        return rows
+        [.returnToGame { menuOpen = false }]
+            + LauncherItem.settings(title: game.id, inGame: true)
+            + [.quitGame { menuOpen = false; library.stop() }]
     }
 }
