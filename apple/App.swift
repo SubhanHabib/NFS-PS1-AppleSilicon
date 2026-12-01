@@ -36,9 +36,7 @@ struct Launcher: View {
             LauncherItem(folder.path, "Import " + folder.lastPathComponent, icon: "folder") { library.importDisc(folder) }
         }
         #endif
-        rows.append(LauncherItem("touch", "Touch controls: " + touchLayouts.detail(for: nil),
-                                 detail: "The default for every game. Each game can change it from its menu.",
-                                 icon: "gamecontroller", group: "System") { touchLayouts.cycleDefault() })
+        rows.append(.touchControls(title: nil, group: "System"))
         rows += library.catalog.map { LauncherItem("module-" + $0.id, $0.title, detail: $0.boot, icon: "cpu", group: "System") }
         return rows
     }

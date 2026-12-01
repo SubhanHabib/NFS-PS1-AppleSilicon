@@ -82,7 +82,7 @@ struct GameScreen: View {
             TouchController(separatePanel: separate,
                             menuOnly: separate ? Self.touchPadOverride == "0" : menuOnly,
                             inactive: menuOpen || phase != .active,
-                            layout: touchLayouts.layout(for: game.id), title: game.id,
+                            title: game.id,
                             // Digital-pad titles have no sticks.
                             sticks: ps_module_dualshock(game.id) != 0,
                             onInput: library.setTouchPad) { menuOpen = true }
@@ -168,9 +168,7 @@ struct GameScreen: View {
         rows.append(LauncherItem("stats", "Performance stats: " + (showStats ? "On" : "Off"), icon: "chart.bar.xaxis") {
             showStats.toggle()
         })
-        rows.append(LauncherItem("touch", "Touch controls: " + touchLayouts.detail(for: game.id), icon: "gamecontroller") {
-            touchLayouts.cycle(title: game.id)
-        })
+        rows.append(.touchControls(title: game.id))
         rows.append(LauncherItem("library", "Library", icon: "rectangle.stack") { menuOpen = false; library.stop() })
         return rows
     }
