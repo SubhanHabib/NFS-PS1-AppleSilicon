@@ -42,6 +42,7 @@ final class Library: ObservableObject {
             for child in old where child.lastPathComponent.hasPrefix(".import-") { try? fm.removeItem(at:child) }
         }
         refresh()
+        PhonePad.prepare()
     }
     func discoverFileSharingFolders() {
         let docs=fm.urls(for:.documentDirectory,in:.userDomainMask)[0]
@@ -93,7 +94,7 @@ final class Library: ObservableObject {
         game { if down {self.held |= 1<<bit} else {self.held &= ~(1<<bit)} }
     }
     private func physical() -> UInt16 {
-        guard let p=GCController.controllers().compactMap({$0.extendedGamepad}).first else {
+        guard let p=PhonePad.controllers().compactMap({$0.extendedGamepad}).first else {
             let (lx,ly,rx,ry)=touchAxes
             ps_set_sticks(lx,ly,rx,ry)
             return 0

@@ -42,7 +42,7 @@ struct GameScreen: View {
     let game: Revision
 
     private func updateController() {
-        hasController = GCController.controllers().contains { $0.extendedGamepad != nil }
+        hasController = PhonePad.controllers().contains { $0.extendedGamepad != nil }
     }
 
     private static let touchPadOverride = ProcessInfo.processInfo.environment["TOUCH_PAD"]
@@ -93,6 +93,7 @@ struct GameScreen: View {
         .persistentSystemOverlays(.hidden)
         #endif
         .onAppear {
+            PhonePad.title = game.id
             updateController()
             #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad,
@@ -105,6 +106,7 @@ struct GameScreen: View {
             #endif
         }
         .onDisappear {
+            PhonePad.title = nil
             library.setMenuOpen(false)
             #if os(iOS)
             if let scene = gameScene {
