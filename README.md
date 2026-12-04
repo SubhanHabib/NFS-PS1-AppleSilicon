@@ -76,8 +76,13 @@ Known issues:
 | High Stakes | iPad Pro M4 | 1× (320×240) | Off | 60.0 |
 | High Stakes | iPad Pro M4 | 2× (640×480) | Off | 60.0 |
 | High Stakes | iPad Pro M4 | 2× (640×480) | Spatial | 60.0 |
+| High Stakes | iPhone 16 Pro | 1× (320×240) | Off | 60.0 |
+| High Stakes | iPhone 16 Pro | 2× (640×480) | Off | 60.0 |
+| High Stakes | iPhone 16 Pro | 2× (640×480) | Spatial | 60.0 |
 
 Measured on 2 December 2026 with the release build, over 120 seconds of a race each, with no skipped frames and no sound gaps. The game itself draws a new picture on about 50 of every 60 frames. The device was cool.
+
+The iPhone rows come from earlier builds: 1× on build 6 (21 November 2026), 2× on build 8 (23 November). Neither had sound gaps. The 1× run skipped 4 frames in 45 seconds. The phone stayed cool.
 
 ## Build it yourself
 
