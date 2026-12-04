@@ -1,87 +1,88 @@
-# NFS PS1 for Apple Silicon
+<h1 align="center">NFS PS1 for iPad and iPhone</h1>
 
-A local iPhone, iPad and macOS disc launcher. The device build contains ahead-of-time ARM64 code for US High Stakes (SLUS-00826) and two original test games, Vector Run and Signal Grid. The console hardware and Apple launcher are shared. Players provide the discs. The macOS and device apps use bundle ID `org.nfsrecomp.ps1`.
+<p align="center">
+  <strong>Need for Speed: High Stakes on your iPad and iPhone, running natively.</strong><br>
+  The PS1 game's code is recompiled ahead of time into native Apple Silicon code. Not an emulator.
+</p>
 
-## Play
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#add-your-game">Add your game</a> ·
+  <a href="#playing">Playing</a> ·
+  <a href="#status">Status</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#build-it-yourself">Build it yourself</a>
+</p>
 
-Sign the private unsigned IPA with your sideloading tool, then open **NFS PS1**. In **Import disc folder**, open the enclosing folder of your CUE and every referenced BIN. Tap **Open** to confirm. The app verifies the boot executable and all track bytes, stores the disc in Application Support, and starts the game. Folders already in **On My iPhone/iPad → NFS PS1** also appear as import buttons. After a successful import, you can remove your source copy from Files. Tap **Menu → Library** to leave a game or switch titles. **Return to game** resumes play. Select **Game Options → Memory Card** to save or load in High Stakes.
+## What is this?
 
-In landscape, the on-screen controls use the NFSPS3Recomp layout. The D-pad is on the left, the four face buttons are on the lower right, and L1/L2, Select, Start and R2/R1 run across the top. Drag in an open area on either side to use that floating stick. L3 and R3 sit beside the sticks. You can steer and hold Cross together. A connected extended gamepad hides the landscape overlay except for Menu. Simulator shows the pad by default. Set `TOUCH_PAD=1` or `0` in a launch environment to force or hide the controls.
+The PS1 game's code is recompiled ahead of time into native ARM code, so it runs as a normal app. The console's graphics, sound and CD drive come from PCSX-ReARMed's open source parts. No BIOS needed.
 
-Rotate an iPhone to portrait during play to put the 4:3 game in the upper half and the full controller in the lower half. On iPhone Duo, open the device partway with its hinge running horizontally. The picture ends above the hinge and the controller begins below it. Both analog sticks, the D-pad, face and shoulder buttons, L3/R3, Select, Start and Menu are available in the lower panel.
+- **Works now:** Need for Speed: High Stakes (USA, `SLUS-00826`)
+- **Not yet:** Road Challenge (Europe) and the other PS1 games
+- **Game files are not included.** You choose your own copy of the game in the app. The app copies what it needs from it
 
-On Mac open the ARM64 app and use a controller or the keyboard. Arrow keys steer and navigate, X is Cross, Z is Square, C is Circle, V is Triangle, Return is Start and Space is Select. Q/W map to L1/R1 and A/S to L2/R2. The Mac binary is locally ad-hoc signed.
+## Install
 
-## MetalFX Temporal
+1. Download `NFS-PS1-Recomps.ipa` from the [Releases](https://github.com/username-promised-to-me-3000-years-ago/NFS-PS1-AppleSilicon/releases) page
+2. Install it with [SideStore](https://sidestore.io), [AltStore](https://altstore.io) or [Sideloadly](https://sideloadly.io)
+   - With a free Apple ID you must refresh the app every 7 days. The tool does this for you
+3. Open **NFS PS1** and [add your game](#add-your-game)
 
-While playing, open **Menu → Enable MetalFX Temporal (2×)**. Select **Use original pixels** in the same menu to switch back. The player remembers your choice across launches. The original display is the default. The controls and menus draw at display resolution in either mode.
+You need iPadOS or iOS 16 or newer. The app needs no special permissions, so a free Apple ID works.
 
-During a supported 320 × 240 race, the software GPU rasterizes a 640 × 480 image. The player feeds alternating subpixel samples to Apple's temporal scaler and presents its 640 × 480 output at the original 4:3 aspect ratio. It estimates motion from successive scanouts. The PS1 supplies a composited image, so the scaler uses a flat depth input. Uncertain matches feed a reactive mask on supported OS versions. Newly revealed scenery and moving HUD edges can show trails. Video modes without the enhanced sample grid use centered samples. Unsupported GPUs and the iOS simulator use original pixels.
+## Add your game
 
-The controller and portrait/Duo layout come from the sibling `RecompGamepad` Swift package.
+You need your own copy of Need for Speed: High Stakes (USA, `SLUS-00826`), as a `.cue` file with all its `.bin` files in one folder.
 
-## Maintainer build
+1. Put the folder on the device first. Use the Files app, or Finder → your device → Files
+2. In the app, tap **Import disc folder** and pick the folder that holds the `.cue`. Tap **Open**
+3. The app checks every track and copies the disc into the app. Then the game starts
 
-Tested on Apple Silicon with Xcode 27.2 (27B52), XcodeGen 2.46, Python 3 and Homebrew LLVM 23.1. Xcode supplies the Apple compiler, SDKs and code-signing tools. LLVM supplies llvm-mc and llvm-objcopy for the original MIPS programs. Point LLVM_BIN at the appropriate LLVM bin directory if it differs from the default. An initial checkout requires access to the pinned dependency repositories. Run the following from this source checkout. Use a fresh private work directory for a clean reference recording.
+A folder you put in **On My iPad (or iPhone) → NFS PS1** also shows up as an import button.
 
-```sh
-cd /Users/subs/Test/NFS/nfs-ps1-recomp
-private_dir=/Users/subs/Test/NFS/PS1-private-rebuild
-disc_dir='/Users/subs/Test/NFS/Need for Speed - High Stakes (USA)'
-output_dir=/Users/subs/Test/NFS/Builds/PS1-rebuild
-mkdir -p "$private_dir" "$output_dir"
-python3 tools/record.py "$private_dir" "$disc_dir"
-python3 tools/build_core.py "$private_dir" --disc "$disc_dir" --prepare --sdk macosx
-python3 tools/build_core.py "$private_dir" --sdk iphonesimulator
-python3 tools/build_core.py "$private_dir" --sdk iphoneos
-for sdk in macosx iphonesimulator iphoneos; do
-    python3 tools/package.py "$private_dir" --sdk "$sdk" --output "$output_dir"
-done
-python3 tools/sizes.py "$private_dir" "$output_dir/size-breakdown.json"
-```
+Your own files aren't changed. After this the app doesn't need them, so you can delete them.
 
-The device archive is NFS-PS1-unsigned.ipa. NFSPS1.app is the native Mac product. The simulator bundle lives under Derived/Build/Products/Release-iphonesimulator in the private work directory. Install that bundle on a booted simulator with `xcrun simctl install SIMULATOR_UDID "$private_dir/Derived/Build/Products/Release-iphonesimulator/NFSPS1.app"`. Device signing takes place during sideloading. No compilation takes place on a player's phone.
+- **Wrong disc?** It's probably a different region. Only the USA release works for now
 
-## How the build works
+## Playing
 
-The generator reads the owner's validated executable and overlays, applies the pinned High Stakes function maps and records relocated instructions in a development-only reference run. It emits C routines with fixed guest operands and an address/word registry for each revision. Clang compiles those into ARM64 code. The loader selects the module by the boot name and SHA-256 fingerprints for the boot file and normalized disc layout. That layout includes track order, gaps, indexes, modes and the digest of each referenced file. CUE and BIN basenames can change together. The currently verified representations are complete CUE/BIN sets.
+- Connect a controller: MFi, Xbox, DualShock 4 and DualSense should all work
+- Touch controls show up when no controller is connected. Pick the layout (PlayStation, Xbox or Racing) in the settings
+- **iPhone:** turn it to portrait to put the game at the top and the full controller below it
+- **In-game menu:** tap MENU on the touch controls. It pauses the game
+- **Settings** are in the library and in the in-game menu:
+  - **Render:** 2× (sharper 3D, default) or 1× (original)
+  - **MetalFX:** Off, Spatial or Temporal. The choices depend on your device
+  - **Output:** Full screen, 2× (480p), 3× (720p) or 4× (960p)
+  - **Performance stats:** shows the frame rate in the top-left corner
+- The game runs at its own speed, as on the PS1. There is no frame rate setting
+- Memory card saves are kept inside the app. Deleting the app deletes them
 
-The shared runtime uses PCSX-ReARMed's open HLE, GTE, DMA, GPU, SPU, CD, pad and serial memory-card implementations. Generated native calls also handle the delay slot. Unknown PC/word pairs and unsupported branch-in-delay pairs stop execution and report the revision, overlay context and PC. Tracing, save states used during development and acceptance controls belong to the developer tools. The shipped player writes a separate card directory per revision.
+## Status
 
-The launcher, original test programs, generator, fingerprints and icon belong in the source checkout. Build output, ROM images, boot executables, trace files, generated native routines, recordings and imported saves belong in the separate private directory. Keep the deliverable local. See THIRD_PARTY_NOTICES.md for the upstream inputs.
-
-## Compatibility inventory
-
-| PS1 release family | Current input |
+| Game | Status |
 | --- | --- |
-| Road & Track Presents: The Need for Speed | Awaiting a PS1 disc |
-| Need for Speed II | Awaiting a PS1 disc |
-| Need for Speed III: Hot Pursuit | Awaiting a PS1 disc |
-| Need for Speed: High Stakes / Road Challenge | US SLUS-00826 supplied. Regional Road Challenge revisions need their own executable and disc verification |
-| Need for Speed: Porsche Unleashed / Porsche 2000 | Awaiting a PS1 disc |
-| Need for Speed: V-Rally | Awaiting the North American NFS-branded PS1 disc |
-| Need for Speed: V-Rally 2 | Awaiting the North American NFS-branded PS1 disc |
-| Nissan Presents: Over Drivin' Skyline Memorial | Awaiting the Japanese PS1 disc |
+| High Stakes (USA) | Playable |
 
-Vector Run and Signal Grid are original mixed-mode test discs. Both use the same guest load address. Generate them with `python3 tools/homebrew.py "$private_dir/fixtures"`. The private build report records observed results and sizes for each linked revision.
+Known issues:
 
-## Verification commands
+- Only the USA disc works. Road Challenge and other regions need their own build
 
-The probe uses the same Swift parser as the app. The simulator acceptance driver supplies pad input and records the rendered pixels and short samples from the output audio queue. Run the race on an empty in-game card, then run the load test using that same simulator and installation. The final memory-card screen displays the game's load confirmation.
+## Performance
 
-```sh
-xcrun swiftc -O apple/Disc.swift tools/probe/main.swift -o "$private_dir/probe"
-python3 tests/media.py "$private_dir"
-swift test --package-path ../RecompGamepad
-python3 tools/simulator.py SIMULATOR_UDID race
-python3 tools/simulator.py SIMULATOR_UDID load
-```
+| Game | Device | Render | MetalFX | Average fps |
+| --- | --- | --- | --- | --- |
+| High Stakes | iPad Pro M4 | 1× (320×240) | Off | 60.0 |
+| High Stakes | iPad Pro M4 | 2× (640×480) | Off | 60.0 |
+| High Stakes | iPad Pro M4 | 2× (640×480) | Spatial | 60.0 |
 
-On a MetalFX-capable Mac, test motion direction, scene-cut recovery, sample phase and non-enhanced input against the packaged shader library.
+Measured on 2 December 2026 with the release build, over 120 seconds of a race each, with no skipped frames and no sound gaps. The game itself draws a new picture on about 50 of every 60 frames. The device was cool.
 
-```sh
-xcrun swiftc -target arm64-apple-macos13 -O apple/VideoFrame.swift apple/TemporalUpscaler.swift tests/temporal/main.swift -o "$private_dir/test-temporal"
-MTL_DEBUG_LAYER=1 "$private_dir/test-temporal" "$output_dir/NFSPS1.app/Contents/Resources/default.metallib"
-```
+## Build it yourself
 
-Generated originals use a 320 × 240 framebuffer. Cross applies throttle, left/right steer, and Start writes the current state to the card. High Stakes controls follow the in-game controller settings. Simulator evidence capture and automated steering are compiled out of the physical-device and Mac apps.
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+
+## Legal
+
+This project has no connection to Electronic Arts or Sony. It contains no game data and no BIOS. You need your own copy of the game. Third-party licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
