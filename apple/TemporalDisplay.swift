@@ -74,7 +74,7 @@ struct GameDisplay {
     }
 }
 
-#if os(iOS)
+#if os(iOS) || os(tvOS)
 extension GameDisplay: UIViewRepresentable {
     func makeUIView(context: Context) -> GameMetalView { makeDisplay() }
     func updateUIView(_ view: GameMetalView, context: Context) { update(view) }

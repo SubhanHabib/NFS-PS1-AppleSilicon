@@ -12,21 +12,26 @@ def project(work):
         run(['xcrun','--sdk','macosx','swift',ROOT/'tools/make_mac_icon.swift',artwork,proj/'TwinRings.iconset'])
         run(['xcrun','iconutil','-c','icns','-o',icon,proj/'TwinRings.iconset'])
     common={'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1','PRODUCT_NAME':'NFSPS1','SWIFT_VERSION':'5.0','ARCHS':'arm64','ENABLE_USER_SCRIPT_SANDBOXING':'YES','SWIFT_OBJC_BRIDGING_HEADER':str(ROOT/'apple/Bridge.h'),'HEADER_SEARCH_PATHS':str(ROOT/'native'),'SWIFT_OPTIMIZATION_LEVEL':'-O','ENABLE_DEBUG_DYLIB':'NO','CLANG_ENABLE_OBJC_ARC':'YES'}
-    base={'CFBundleDisplayName':'NFS PS1','CFBundleShortVersionString':'0.1','CFBundleVersion':'9','GCSupportsGameMode':True,'CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleName':'NFSPS1','CFBundlePackageType':'APPL','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleInfoDictionaryVersion':'6.0','LSApplicationCategoryType':'public.app-category.racing-games'}
+    base={'CFBundleDisplayName':'NFS PS1','CFBundleShortVersionString':'0.1','CFBundleVersion':'13','GCSupportsGameMode':True,'CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleName':'NFSPS1','CFBundlePackageType':'APPL','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleInfoDictionaryVersion':'6.0','LSApplicationCategoryType':'public.app-category.racing-games'}
     targets={}
-    for target,mobile in [('Mobile',True),('Desktop',False)]:
+    for target,mobile in [('Mobile',True),('Desktop',False),('TV',True)]:
+        tv=target=='TV'
         info=dict(base)
-        if mobile: info.update({'UIFileSharingEnabled':True,'LSSupportsOpeningDocumentsInPlace':True,'UILaunchScreen':{},'UISupportedInterfaceOrientations~ipad':['UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UISupportedInterfaceOrientations':['UIInterfaceOrientationPortrait','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False}})
+        # Apple TV: no Files app, no orientations, no touch. Controllers drive the menus.
+        if tv: info.update({'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False},'GCSupportsControllerUserInteraction':True})
+        elif mobile: info.update({'UIFileSharingEnabled':True,'LSSupportsOpeningDocumentsInPlace':True,'UILaunchScreen':{},'UISupportedInterfaceOrientations~ipad':['UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UISupportedInterfaceOrientations':['UIInterfaceOrientationPortrait','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False}})
         else: info['CFBundleIconFile']='TwinRings'
         plist=proj/(target+'.plist'); plist.write_bytes(plistlib.dumps(info))
         settings={'INFOPLIST_FILE':str(plist)}
-        for sdk in (['iphoneos','iphonesimulator'] if mobile else ['macosx']):
+        for sdk in (['appletvos','appletvsimulator'] if tv else ['iphoneos','iphonesimulator'] if mobile else ['macosx']):
             settings[f'OTHER_LDFLAGS[sdk={sdk}*]']=f'$(inherited) "{work/sdk/"libPS1.a"}" -lz -framework AudioToolbox'
-        sources=[{'path':str(p)} for p in [*sorted((ROOT/'apple').glob('*.swift')),ROOT/'apple/Temporal.metal',ROOT/'apple/Sound.c',ROOT/'tests/SimulatorDrive.c',proj/'Catalog.json',proj/'THIRD_PARTY_NOTICES.txt',ROOT/'apple/Assets.xcassets' if mobile else icon]]
-        if mobile: settings.update({'TARGETED_DEVICE_FAMILY':'1,2','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon'})
-        targets[target]={'dependencies':[{'package':'RecompGamepad','product':p} for p in ['RecompGamepadUI','RecompGamepadCore','RecompLauncherUI']],'type':'application','platform':'iOS' if mobile else 'macOS','deploymentTarget':'16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
+        sources=[{'path':str(p)} for p in [*sorted((ROOT/'apple').glob('*.swift')),ROOT/'apple/Temporal.metal',ROOT/'apple/Sound.c',ROOT/'tests/SimulatorDrive.c',proj/'Catalog.json',proj/'THIRD_PARTY_NOTICES.txt',*([] if tv else [ROOT/'apple/Assets.xcassets' if mobile else icon])]]
+        # The iOS icon set is not a tvOS layered icon, so the Apple TV build has none yet.
+        if tv: settings.update({'TARGETED_DEVICE_FAMILY':'3'})
+        elif mobile: settings.update({'TARGETED_DEVICE_FAMILY':'1,2','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon'})
+        targets[target]={'dependencies':[*({'package':'RecompGamepad','product':p} for p in ['RecompGamepadUI','RecompGamepadCore','RecompLauncherUI']),{'package':'RecompSaves','product':'RecompSaves'},{'package':'RecompSaves','product':'RecompSavesUI'}],'type':'application','platform':'tvOS' if tv else 'iOS' if mobile else 'macOS','deploymentTarget':'27.1' if tv else '16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
     targets['LauncherTests']={'type':'bundle.ui-testing','platform':'iOS','deploymentTarget':'16.0','sources':[{'path':str(ROOT/'tests/ui')}],'dependencies':[{'target':'Mobile'}],'settings':{'base':{'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1.uitests','GENERATE_INFOPLIST_FILE':'YES','ARCHS':'arm64','TEST_TARGET_NAME':'Mobile','SWIFT_VERSION':'5.0'}}}
-    spec={'name':'PS1','packages':{'RecompGamepad':{'path':str(ROOT.parent/'RecompGamepad')}},'targets':targets,'schemes':{'Mobile':{'build':{'targets':{'Mobile':'all'}},'test':{'targets':['LauncherTests']}},'Desktop':{'build':{'targets':{'Desktop':'all'}}}}}
+    spec={'name':'PS1','packages':{'RecompGamepad':{'path':str(ROOT.parent/'RecompGamepad')},'RecompSaves':{'path':str(ROOT.parent/'RecompSaves')}},'targets':targets,'schemes':{'Mobile':{'build':{'targets':{'Mobile':'all'}},'test':{'targets':['LauncherTests']}},'Desktop':{'build':{'targets':{'Desktop':'all'}}},'TV':{'build':{'targets':{'TV':'all'}}}}}
     fp=proj/'project.json';fp.write_text(json.dumps(spec,indent=2));run(['xcodegen','generate','--spec',fp,'--project',proj])
     return proj/'PS1.xcodeproj'
 
@@ -40,8 +45,8 @@ def build(work,sdk,titles,out):
     core=work/'reference-core'
     (proj/'THIRD_PARTY_NOTICES.txt').write_text(notices.read_text()+'\n'+(core/'COPYING').read_text())
     xcode=project(work)
-    scheme='Desktop' if sdk=='macosx' else 'Mobile'
-    destination={'macosx':'platform=macOS,arch=arm64','iphoneos':'generic/platform=iOS','iphonesimulator':'generic/platform=iOS Simulator'}[sdk]
+    scheme='Desktop' if sdk=='macosx' else 'TV' if sdk.startswith('appletv') else 'Mobile'
+    destination={'macosx':'platform=macOS,arch=arm64','iphoneos':'generic/platform=iOS','iphonesimulator':'generic/platform=iOS Simulator','appletvos':'generic/platform=tvOS','appletvsimulator':'generic/platform=tvOS Simulator'}[sdk]
     args=['xcodebuild','-quiet','-project',xcode,'-scheme',scheme,'-configuration','Release','-destination',destination,'-derivedDataPath',work/'Derived','CODE_SIGNING_ALLOWED=NO','build']
     run(args)
     suffix='' if sdk=='macosx' else '-'+sdk

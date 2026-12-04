@@ -1,6 +1,7 @@
 import SwiftUI
 import RecompLauncherUI
 import RecompGamepadUI
+import RecompSavesUI
 import UniformTypeIdentifiers
 
 @main
@@ -31,7 +32,10 @@ struct Launcher: View {
         var rows = library.installed.map { game in
             LauncherItem(game.id, "Play " + game.title, playable: true) { library.play(game) }
         }
+        // Apple TV has no Files app or folder picker; its disc import is still to come.
+        #if !os(tvOS)
         rows.append(LauncherItem("import", "Import disc folder", detail: "Choose a folder with the CUE and all its BIN tracks.", icon: "folder.badge.plus") { picker = true })
+        #endif
         #if os(iOS)
         rows += library.localDiscFolders.map { folder in
             LauncherItem(folder.path, "Import " + folder.lastPathComponent, icon: "folder") { library.importDisc(folder) }
@@ -39,6 +43,7 @@ struct Launcher: View {
         #endif
         // Picture settings, performance stats and touch controls; the game menu shows the same list.
         rows += LauncherItem.settings(title: nil, inGame: false)
+        if let row = LauncherItem.syncSavesFolder { rows.append(row) }  // saves on other devices
         rows += library.catalog.map { LauncherItem("module-" + $0.id, $0.title, detail: $0.boot, icon: "cpu", group: "System") }
         return rows
     }
@@ -63,7 +68,7 @@ struct Launcher: View {
                     if let url {library.importDisc(url)}
                 }
             }
-            #else
+            #elseif os(macOS)
             .fileImporter(isPresented:$picker,allowedContentTypes:[.folder]) { result in
                 switch result {
                 case .success(let url):library.importDisc(url)

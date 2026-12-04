@@ -5,7 +5,7 @@ from reference import checkout
 from native_core import configure
 from lift import lift, ops, write_module
 
-TRIPLES={'macosx':'arm64-apple-macos13','iphonesimulator':'arm64-apple-ios16-simulator','iphoneos':'arm64-apple-ios16'}
+TRIPLES={'macosx':'arm64-apple-macos13','iphonesimulator':'arm64-apple-ios16-simulator','iphoneos':'arm64-apple-ios16','appletvsimulator':'arm64-apple-tvos27.1-simulator','appletvos':'arm64-apple-tvos27.1'}
 def run(args,**kw): subprocess.run(list(map(str,args)),check=True,**kw)
 
 def flags(sdk):
