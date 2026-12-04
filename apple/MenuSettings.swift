@@ -1,7 +1,7 @@
 import Foundation
-import RecompGamepadCore
+import PortKitCore
 
-// The picture settings, declared once for RecompGamepad's shared settings
+// The picture settings, declared once for PortKit's shared settings
 // list. The launcher shows them before a game and the game menu during one;
 // both change the same saved values (DisplaySettings keys, read by @AppStorage).
 // GameScreen applies a change to the running game when the list posts it.

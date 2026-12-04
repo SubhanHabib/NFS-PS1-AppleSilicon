@@ -1,7 +1,7 @@
 import SwiftUI
-import RecompLauncherUI
-import RecompGamepadUI
-import RecompSavesUI
+import PortKitLauncher
+import PortKitUI
+import PortKitSavesUI
 import UniformTypeIdentifiers
 
 @main

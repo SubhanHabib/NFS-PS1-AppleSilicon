@@ -21,7 +21,7 @@ def project(work):
         if tv: info.update({'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False},'GCSupportsControllerUserInteraction':True})
         elif mobile: info.update({'UIFileSharingEnabled':True,'LSSupportsOpeningDocumentsInPlace':True,'UILaunchScreen':{},'UISupportedInterfaceOrientations~ipad':['UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UISupportedInterfaceOrientations':['UIInterfaceOrientationPortrait','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False}})
         else: info['CFBundleIconFile']='TwinRings'
-        # An iPhone can be the Apple TV's controller (RecompGamepad PhonePad): Bonjour and UDP on the local network.
+        # An iPhone can be the Apple TV's controller (PortKit PhonePad): Bonjour and UDP on the local network.
         if mobile: info.update({'NSLocalNetworkUsageDescription':'Connects an iPhone and an Apple TV on this network, so the phone can be the controller.','NSBonjourServices':['_nfspad._udp'],'NSBluetoothAlwaysUsageDescription':'Connects an iPhone and an Apple TV over Bluetooth, so the phone can be the controller.'})
         plist=proj/(target+'.plist'); plist.write_bytes(plistlib.dumps(info))
         settings={'INFOPLIST_FILE':str(plist)}
@@ -31,9 +31,9 @@ def project(work):
         # The iOS icon set is not a tvOS layered icon, so the Apple TV build has none yet.
         if tv: settings.update({'TARGETED_DEVICE_FAMILY':'3'})
         elif mobile: settings.update({'TARGETED_DEVICE_FAMILY':'1,2','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon'})
-        targets[target]={'dependencies':[*({'package':'RecompGamepad','product':p} for p in ['RecompGamepadUI','RecompGamepadCore','RecompLauncherUI']),{'package':'RecompSaves','product':'RecompSaves'},{'package':'RecompSaves','product':'RecompSavesUI'}],'type':'application','platform':'tvOS' if tv else 'iOS' if mobile else 'macOS','deploymentTarget':'27.1' if tv else '16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
+        targets[target]={'dependencies':[*({'package':'PortKit','product':p} for p in ['PortKitUI','PortKitCore','PortKitLauncher']),{'package':'PortKit','product':'PortKitSaves'},{'package':'PortKit','product':'PortKitSavesUI'}],'type':'application','platform':'tvOS' if tv else 'iOS' if mobile else 'macOS','deploymentTarget':'27.1' if tv else '16.0' if mobile else '13.0','sources':sources,'settings':{'base':dict(common,**settings)}}
     targets['LauncherTests']={'type':'bundle.ui-testing','platform':'iOS','deploymentTarget':'16.0','sources':[{'path':str(ROOT/'tests/ui')}],'dependencies':[{'target':'Mobile'}],'settings':{'base':{'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1.uitests','GENERATE_INFOPLIST_FILE':'YES','ARCHS':'arm64','TEST_TARGET_NAME':'Mobile','SWIFT_VERSION':'5.0'}}}
-    spec={'name':'PS1','packages':{'RecompGamepad':{'path':str(ROOT.parent/'RecompGamepad')},'RecompSaves':{'path':str(ROOT.parent/'RecompSaves')}},'targets':targets,'schemes':{'Mobile':{'build':{'targets':{'Mobile':'all'}},'test':{'targets':['LauncherTests']}},'Desktop':{'build':{'targets':{'Desktop':'all'}}},'TV':{'build':{'targets':{'TV':'all'}}}}}
+    spec={'name':'PS1','packages':{'PortKit':{'path':str(ROOT.parent/'PortKit')}},'targets':targets,'schemes':{'Mobile':{'build':{'targets':{'Mobile':'all'}},'test':{'targets':['LauncherTests']}},'Desktop':{'build':{'targets':{'Desktop':'all'}}},'TV':{'build':{'targets':{'TV':'all'}}}}}
     fp=proj/'project.json';fp.write_text(json.dumps(spec,indent=2));run(['xcodegen','generate','--spec',fp,'--project',proj])
     return proj/'PS1.xcodeproj'
 
