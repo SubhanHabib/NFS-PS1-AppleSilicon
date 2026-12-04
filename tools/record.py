@@ -31,7 +31,7 @@ def record(work,disc):
     for slug in TITLES:
         folder,_=master(work/'fixtures',slug)
         trace(slug,slug,folder/'Disc.cue',150,'70:85:81 94:100:8')
-    cues=list(disc.glob('*.cue'))
+    cues=[c for c in disc.glob('*.cue') if not c.name.startswith('._')]  # skip exFAT AppleDouble files
     if len(cues)!=1: raise ValueError('One retail CUE is required')
     trace('high-stakes','high-stakes',cues[0],3400,TEST_DRIVE)
     trace('high-stakes','race',cues[0],16000,TEST_DRIVE)

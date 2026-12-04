@@ -1,6 +1,6 @@
 """Build the development-only reference recorder. It is never linked into an app."""
 from pathlib import Path
-import sys, subprocess
+import os, sys, subprocess
 from homebrew import external, ROOT
 CORE_PIN = "7b0e8f8fadfbce3d170d195b9d9eecaabfa08c8e"
 
@@ -50,7 +50,7 @@ static void record_site(u32 pc,u32 code) {
     text=text.replace('psxBSC[regs->code >> 26](regs, regs->code);','record_site(pc,regs->code); psxBSC[regs->code >> 26](regs, regs->code);')
     text=text.replace('psxBSC[code >> 26](regs, code);','record_site(regs->pc-4,code); psxBSC[code >> 26](regs, code);')
     (core/file).write_text(text)
-    subprocess.run(['make','-s','-f','Makefile.libretro','-j8','platform=osx','HAVE_CHD=0','DYNAREC=0','STATIC_LINKING=1','TARGET=reference.a'],cwd=core,check=True)
+    subprocess.run(['make','-s','-f','Makefile.libretro','-j'+os.environ.get('PS1_JOBS','8'),'platform=osx','HAVE_CHD=0','DYNAREC=0','STATIC_LINKING=1','TARGET=reference.a'],cwd=core,check=True)
     subprocess.run(['xcrun','clang','-O2','-DPS_REFERENCE','-DPS1_ACCEPTANCE','-Inative','-I'+str(core/'deps/libretro-common/include'),ROOT/'native/Player.c',ROOT/'tests/runner.c',ROOT/'tests/SimulatorDrive.c',core/'reference.a','-lz','-o',work/'reference'],cwd=ROOT,check=True)
 
 
