@@ -21,6 +21,8 @@ def project(work):
         if tv: info.update({'UILaunchScreen':{},'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False},'GCSupportsControllerUserInteraction':True})
         elif mobile: info.update({'UIFileSharingEnabled':True,'LSSupportsOpeningDocumentsInPlace':True,'UILaunchScreen':{},'UISupportedInterfaceOrientations~ipad':['UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UISupportedInterfaceOrientations':['UIInterfaceOrientationPortrait','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'],'UIApplicationSceneManifest':{'UIApplicationSupportsMultipleScenes':False}})
         else: info['CFBundleIconFile']='TwinRings'
+        # An iPhone can be the Apple TV's controller (RecompGamepad PhonePad): Bonjour and UDP on the local network.
+        if mobile: info.update({'NSLocalNetworkUsageDescription':'Connects an iPhone and an Apple TV on this network, so the phone can be the controller.','NSBonjourServices':['_nfspad._udp'],'NSBluetoothAlwaysUsageDescription':'Connects an iPhone and an Apple TV over Bluetooth, so the phone can be the controller.'})
         plist=proj/(target+'.plist'); plist.write_bytes(plistlib.dumps(info))
         settings={'INFOPLIST_FILE':str(plist)}
         for sdk in (['appletvos','appletvsimulator'] if tv else ['iphoneos','iphonesimulator'] if mobile else ['macosx']):
