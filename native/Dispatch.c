@@ -34,12 +34,15 @@ int ps_select_module(const char *id) {
 void ps_delay_fault(unsigned pc,unsigned word) { ps_missing(active->id,names[lastOverlay],pc,word); }
 void ps_dispatch(struct psxRegisters *r,unsigned pc,unsigned word) {
     unsigned s=slot(pc);
-    for(int j=s<SLOTS?first[s]:0;j;j=next[j]) {
-        const Site *site=&active->sites[j-1];
-        if(active->signatures[site->routine] == ~word) {
-            if(site->overlay) lastOverlay=site->overlay;
-            active->routines[site->routine](r);
-            return;
+    if(s<SLOTS && first[s]) {
+        unsigned check=ps_word_check(word,active->seed);
+        for(int j=first[s];j;j=next[j]) {
+            const Site *site=&active->sites[j-1];
+            if(active->checks[site->routine] == check) {
+                if(site->overlay) lastOverlay=site->overlay;
+                active->routines[site->routine](r);
+                return;
+            }
         }
     }
     ps_delay_fault(pc,word);

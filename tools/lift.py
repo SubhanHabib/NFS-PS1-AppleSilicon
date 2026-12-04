@@ -84,10 +84,44 @@ def lift(work, core, folder, slug, project):
     return sites
 
 
+M=0xffffffff
+
+
+def word_check(word,seed):
+    """16 bits of a word, as native/Dispatch.h ps_word_check() computes them."""
+    return ((word*((0x9e3779b1+2*seed)&M))&M)>>16
+
+
+def dispatch_slot(physical):
+    """native/Dispatch.c slot(): RAM mirrors share a slot."""
+    p=physical&0x1fffffff
+    if p&3: raise ValueError(f'Unaligned site {p:x}')
+    if p<0x800000: return (p&0x1fffff)//4
+    if 0x1f800000<=p<0x1f800400: return (0x200000+p-0x1f800000)//4
+    if 0x1fc00000<=p<0x1fc80000: return (0x200400+p-0x1fc00000)//4
+    raise ValueError(f'Site outside RAM, scratchpad and ROM: {p:x}')
+
+
 def write_module(out,slug,sites,decode):
     prefix=slug.replace('-','_')
-    words=sorted({w for _,w in sites})
+    # The app keeps no instruction words. Each routine gets a 16-bit check of
+    # its word. Words that share a dispatch slot must have distinct checks.
+    shared=defaultdict(set)
+    for pc,w in sites: shared[dispatch_slot(pc)].add(w)
+    shared=[ws for ws in shared.values() if len(ws)>1]
+    seed=next(s for s in range(1<<16) if all(len({word_check(w,s) for w in ws})==len(ws) for ws in shared))
+    # Routine numbers follow the address of first use, not the word's value.
+    order=sorted(sites.items(),key=lambda item:(item[0][0],item[1],word_check(item[0][1],seed),item[0][1]))
+    words=list(dict.fromkeys(w for (_,w),_ in order))
     ids={w:i for i,w in enumerate(words)}
+    # Check every site the way ps_select_module() and ps_dispatch() walk them.
+    first,chain={},[0]
+    for i,((pc,_),_) in enumerate(order,1):
+        s=dispatch_slot(pc); chain.append(first.get(s,0)); first[s]=i
+    for (pc,w),_ in order:
+        j=first[dispatch_slot(pc)]
+        while word_check(order[j-1][0][1],seed)!=word_check(w,seed): j=chain[j]
+        assert ids[order[j-1][0][1]]==ids[w],(slug,hex(pc))
     name=lambda i:f'ps_{prefix}_{i}'
     out.mkdir(parents=True,exist_ok=True)
     def store(file, content):
@@ -99,15 +133,19 @@ def write_module(out,slug,sites,decode):
         for i in range(start,min(start+1000,len(words))):
             word=words[i]
             fn=decode(word)
-            call=f'{fn}(r,0x{word:08x}u);'
-            if fn=='psxCOP2_stall': call='if (!(r->CP0.n.SR & (1u<<30))) psxCOPd(r,0x%08xu); else '%word+call
+            # GTE commands and HLE calls hand the whole word to a shared PCSX
+            # function, so the constant would stay in the app. ps_dispatch()
+            # runs a routine only for the word in r->code, so pass that.
+            code='r->code' if fn=='psxHLE' or (fn=='psxCOP2_stall' and word>>25&1) else f'0x{word:08x}u'
+            call=f'{fn}(r,{code});'
+            if fn=='psxCOP2_stall': call=f'if (!(r->CP0.n.SR & (1u<<30))) psxCOPd(r,{code}); else '+call
             lines.append(f'void {name(i)}(psxRegisters *r) {{ {call} }}')
         store(out/f'ops_{start//1000:03}.c','\n'.join(lines)+'\n')
     lines=['#include "Dispatch.h"']+[f'extern void {name(i)}(struct psxRegisters *);' for i in range(len(words))]
     lines+=['static const NativeOp routines[]={',','.join(name(i) for i in range(len(words))),'};',
-            'static const uint32_t signatures[]={',','.join(f'0x{~w & 0xffffffff:x}' for w in words),'};',
+            'static const uint16_t checks[]={',','.join(str(word_check(w,seed)) for w in words),'};',
             'static const Site sites[]={']
-    lines += [f'{{0x{pc:x},{ids[w]},{layer}}},' for (pc,w),layer in sorted(sites.items())]
-    lines += ['};',f'const Module ps_{prefix}_module={{"{slug}",sites,{len(sites)},signatures,routines}};']
+    lines += [f'{{0x{pc:x},{ids[w]},{layer}}},' for (pc,w),layer in order]
+    lines += ['};',f'const Module ps_{prefix}_module={{"{slug}",sites,{len(sites)},checks,routines,{seed}}};']
     store(out/'map.c','\n'.join(lines)+'\n')
-    print(f'{slug}: {len(sites)} address/word pairs, {len(words)} specialized native routines',flush=True)
+    print(f'{slug}: {len(sites)} address/word pairs, {len(words)} specialized native routines, check seed {seed}',flush=True)
