@@ -119,7 +119,8 @@ enum Disc {
             }
             defer { try? target?.close() }
             var hash = SHA256(), count = 0
-            while let bytes = try source.read(upToCount: 1<<20), !bytes.isEmpty {
+            // Each 1 MB read is autoreleased: drain it per chunk, or a full-disc check holds the whole disc in memory.
+            while let bytes = try autoreleasepool(invoking: { try source.read(upToCount: 1<<20) }), !bytes.isEmpty {
                 try target?.write(contentsOf: bytes)
                 hash.update(data: bytes); copied += bytes.count; count += bytes.count
                 progress(Double(copied)/Double(total))
