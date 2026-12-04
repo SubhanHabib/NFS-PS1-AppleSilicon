@@ -143,6 +143,7 @@ final class Library: ObservableObject {
                 }
                 self.resetInput()
                 ps_set_enhanced_video(enhanced ? 1 : 0)
+                ps_set_gpu_backend(DisplaySettings.metalDrawing ? 1 : 0)
                 guard ps_start(revision.id,root.appendingPathComponent(info.cue).path,saves.path,ps_audio_feed) != 0 else {throw DiscError(String(cString:ps_error()))}
                 #if os(iOS)
                 let session=AVAudioSession.sharedInstance()

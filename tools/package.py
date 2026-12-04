@@ -1,5 +1,5 @@
 """Build a selectable multi-revision Apple app and unsigned device IPA."""
-import argparse, json, plistlib, shutil, subprocess, zipfile
+import argparse, json, os, plistlib, shutil, subprocess, zipfile
 from pathlib import Path
 from homebrew import ROOT, external
 from build_core import TRIPLES, run
@@ -49,7 +49,7 @@ def build(work,sdk,titles,out):
     xcode=project(work)
     scheme='Desktop' if sdk=='macosx' else 'TV' if sdk.startswith('appletv') else 'Mobile'
     destination={'macosx':'platform=macOS,arch=arm64','iphoneos':'generic/platform=iOS','iphonesimulator':'generic/platform=iOS Simulator','appletvos':'generic/platform=tvOS','appletvsimulator':'generic/platform=tvOS Simulator'}[sdk]
-    args=['xcodebuild','-quiet','-project',xcode,'-scheme',scheme,'-configuration','Release','-destination',destination,'-derivedDataPath',work/'Derived','CODE_SIGNING_ALLOWED=NO','build']
+    args=['xcodebuild','-quiet','-project',xcode,'-scheme',scheme,'-configuration','Release','-destination',destination,'-derivedDataPath',work/'Derived',*(['-jobs',os.environ['PS1_JOBS']] if os.environ.get('PS1_JOBS') else []),'CODE_SIGNING_ALLOWED=NO','build']
     run(args)
     suffix='' if sdk=='macosx' else '-'+sdk
     bundle=work/'Derived/Build/Products'/('Release'+suffix)/'NFSPS1.app'

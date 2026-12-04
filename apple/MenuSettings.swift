@@ -35,6 +35,13 @@ extension DisplaySettings {
         size.icon = "display"
         size.visible = { _ in currentMetalFX == "spatial" && SpatialUpscaler.supported }
         settings.add(size)
+
+        // Read when a game starts, so it is a launcher choice only.
+        let draw = GameSetting(key: drawing, title: "Drawing", values: ["metal", "software"],
+                               labels: ["GPU (Metal)", "CPU (software)"], defaultValue: defaultDrawing)
+        draw.icon = "cpu"
+        draw.inGame = false
+        settings.add(draw)
     }
 
     private static var currentMetalFX: String { UserDefaults.standard.string(forKey: metalFX) ?? "off" }

@@ -3,6 +3,7 @@ from pathlib import Path
 from homebrew import ROOT, external, TITLES, master
 from reference import checkout
 from native_core import configure
+import metal_core
 from lift import lift, ops, write_module
 
 TRIPLES={'macosx':'arm64-apple-macos13','iphonesimulator':'arm64-apple-ios16-simulator','iphoneos':'arm64-apple-ios16','appletvsimulator':'arm64-apple-tvos27.1-simulator','appletvos':'arm64-apple-tvos27.1'}
@@ -34,6 +35,7 @@ def build(work,sdk,titles,jobs):
         run(['git','clone','-q','--local',work/'reference-core',core])
     checkout(core)
     configure(core)
+    metal_core.configure(core)
     target=flags(sdk)
     compiler=subprocess.check_output(['xcrun','--find','clang'],text=True).strip()
     run(['make','-s','-f','Makefile.libretro',f'-j{jobs}','platform=osx','DYNAREC=0','HAVE_CHD=0','STATIC_LINKING=1','TARGET=hardware.a','CC='+compiler,'ARCHFLAGS='+' '.join(target),'ARCH=arm64','BUILTIN_GPU=neon','CPPFLAGS=-I'+str(ROOT/'native')],cwd=core)
@@ -63,9 +65,12 @@ def build(work,sdk,titles,jobs):
     registry.write_text('#include "Dispatch.h"\n'+'\n'.join('extern const Module '+n+';' for n in names)+'\nconst Module *const modules[]={'+','.join('&'+n for n in names)+',0};\nconst unsigned moduleCount='+str(len(names))+';\n')
     for src in [registry,ROOT/'native/Player.c',ROOT/'native/Dispatch.c']:
         obj=objects/(src.stem+'.o'); run(['xcrun','clang',*target,*inc,'-O2','-c',src,'-o',obj]); files.append(obj)
+    # Metal drawing backend (native/GPUSwitch.c picks it or NEON when the GPU starts).
+    obj=objects/'GPUSwitch.o'; run(['xcrun','clang',*target,*inc,'-O2','-c',ROOT/'native/GPUSwitch.c','-o',obj]); files.append(obj)
+    obj=objects/'MetalGPU.o'; run(['xcrun','clang',*target,*inc,'-I'+str(core/'frontend'),'-O2','-fobjc-arc','-c',ROOT/'native/MetalGPU.m','-o',obj]); files.append(obj)
     run(['xcrun','libtool','-static','-o',dest/'libPS1.a',core/'hardware.a',*files])
     (dest/'modules.json').write_text(__import__('json').dumps(titles))
-    if sdk=='macosx': run(['xcrun','clang',*target,*inc,'-O2','-DPS1_ACCEPTANCE',ROOT/'tests/runner.c',ROOT/'tests/SimulatorDrive.c',dest/'libPS1.a','-lz','-o',dest/'runner'])
+    if sdk=='macosx': run(['xcrun','clang',*target,*inc,'-O2','-DPS1_ACCEPTANCE',ROOT/'tests/runner.c',ROOT/'tests/SimulatorDrive.c',dest/'libPS1.a','-lz','-framework','Metal','-framework','Foundation','-o',dest/'runner'])
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(); parser.add_argument('private'); parser.add_argument('--disc',type=Path)
