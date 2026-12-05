@@ -1163,6 +1163,11 @@ void metal_renderer_set_config(const struct rearmed_cbs *cbs)
   g_dallow = cbs->dithering != 0;
   g_dforce = cbs->dithering >> 1;
   g_dither = (g_dallow && g_e1dither) || g_dforce;
+  // The Metal renderer (and the compare shadow) runs on the emulation thread only:
+  // gpulib's threaded GPU (gpu_async) would call it from a second thread. gpu.c's
+  // renderer_set_config caller passes cbs->thread_rendering to gpu_async_enable
+  // right after this, and cbs is the core's own writable pl_rearmed_cbs.
+  if (cbs->thread_rendering) ((struct rearmed_cbs *)cbs)->thread_rendering = 0;
   if (g_shadow) return;
   if (SC == 2) {
     gpu.get_enhancement_bufer = get_enhancement_buffer;
