@@ -4,6 +4,7 @@ import SwiftUI
 import GameController
 import PortKitUI
 import PortKitSaves
+import PortKitLauncher
 #if os(iOS)
 import AVFAudio
 #endif
@@ -53,8 +54,17 @@ final class Library: ObservableObject {
             (try? fm.contentsOfDirectory(at:folder,includingPropertiesForKeys:nil,options:[.skipsHiddenFiles]))?.contains(where: {$0.pathExtension.lowercased()=="cue"})==true
         }.sorted {$0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending}
     }
-    private func refresh() {
+    func refresh() {
         installed = catalog.filter { fm.fileExists(atPath:library.appendingPathComponent($0.id+"/receipt.json").path) }
+    }
+    /// Every imported disc on this device for the launcher's Storage rows, including discs this
+    /// build has no module for (so an older import never hides its space). Cards/ is not touched.
+    var storedGames: [StoredGame] {
+        let folders=(try? fm.contentsOfDirectory(at:library,includingPropertiesForKeys:nil,options:[.skipsHiddenFiles])) ?? []
+        return folders.filter { fm.fileExists(atPath:$0.appendingPathComponent("receipt.json").path) }.map { folder in
+            let id=folder.lastPathComponent, known=catalog.first { $0.id==id }
+            return StoredGame(id:id,title:known?.title ?? id,folders:[folder],playable:known != nil,savesKept:true)
+        }
     }
     func importDisc(_ folder: URL) {
         guard progress==nil, playing==nil, !launching else {return}

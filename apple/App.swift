@@ -28,6 +28,7 @@ struct Launcher: View {
     @State private var picker=false
     @State private var didTestLaunch = false
     @ObservedObject private var settingsMenu = SettingsMenu.shared
+    @ObservedObject private var storage = GameStorage.shared
     private var entries: [LauncherItem] {
         var rows = library.installed.map { game in
             LauncherItem(game.id, "Play " + game.title, playable: true) { library.play(game) }
@@ -44,6 +45,8 @@ struct Launcher: View {
         // Picture settings, performance stats and touch controls; the game menu shows the same list.
         rows += LauncherItem.settings(title: nil, inGame: false)
         if let row = LauncherItem.syncSavesFolder { rows.append(row) }  // saves on other devices
+        // Each disc's size and a Delete button (asks first; memory cards stay).
+        rows += storage.rows(for: library.storedGames, freeSpaceAt: library.library) { _ in library.refresh() }
         rows += library.catalog.map { LauncherItem("module-" + $0.id, $0.title, detail: $0.boot, icon: "cpu", group: "System") }
         return rows
     }
