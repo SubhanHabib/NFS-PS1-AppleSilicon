@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 #include "gpu.h"
 #include "gpu_timing.h"
 #include "plugin_lib.h"
@@ -205,6 +207,9 @@ static NSUInteger g_vtxIdx, g_upIdx;
 static uint8_t *g_vtxBase, *g_upBase;
 static size_t g_vtxUsed, g_upUsed, g_drawStart;
 static uint32_t g_pending;
+// NFS_PS1_METAL_SYNC_MS=n (1 to 8): a 2x screen that finishes on the GPU within n ms is shown at once instead of one
+// frame late. 0 or unset keeps the one-frame-late scanout.
+static int g_syncUs;
 static MTLScissorRect g_wantSc, g_encSc;
 static int g_ready;
 
@@ -979,7 +984,8 @@ void metal_scanout_native(int y, int h)
 }
 
 // 2x screen: copy the shown rows into a CPU-visible buffer. Returns the previous
-// frame's screen (one frame late) unless there is none yet. While a newer screen
+// frame's screen (one frame late) unless there is none yet, or this one finishes
+// within NFS_PS1_METAL_SYNC_MS. While a newer screen
 // waits (metal_frame_pending), gpulib calls again at the next vblank; with nothing
 // drawn since, that call shows the newest screen.
 static void *get_enhancement_buffer(int *x, int *y, int *w, int *h, int *vram_h)
@@ -1024,6 +1030,12 @@ static void *get_enhancement_buffer(int *x, int *y, int *w, int *h, int *vram_h)
     g_scanH[cur] = *h * SC;
     g_scanOk[cur] = 1;
     int show = g_scanOk[prev] ? prev : cur;
+    if (show != cur && g_syncUs > 0) {
+      const uint64_t end = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + (uint64_t)g_syncUs * 1000;
+      while (g_frameCb[cur].status < MTLCommandBufferStatusCompleted && clock_gettime_nsec_np(CLOCK_UPTIME_RAW) < end)
+        usleep(50);
+      if (g_frameCb[cur].status == MTLCommandBufferStatusCompleted) show = cur;
+    }
     g_late = show != cur;
     // The next frame reuses the previous frame's staging chunks: wait for that
     // frame (normally done long ago). With no previous screen, wait for this one.
@@ -1119,6 +1131,8 @@ int metal_renderer_init(void)
     if (!g_dev) {
       const char *scale = getenv("NFS_PS1_METAL_SCALE");
       SC = scale && atoi(scale) == 1 ? 1 : 2;
+      const char *sync = getenv("NFS_PS1_METAL_SYNC_MS");
+      g_syncUs = sync ? imax(0, imin(8, atoi(sync))) * 1000 : 0;
       g_dev = MTLCreateSystemDefaultDevice();
       // Programmable blending (reading the target in the shader) needs an Apple GPU.
       if (!g_dev || ![g_dev supportsFamily:MTLGPUFamilyApple1]) { g_dev = nil; return -1; }

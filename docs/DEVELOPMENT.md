@@ -20,6 +20,10 @@ During a supported 320 × 240 race, the software GPU rasterizes a 640 × 480 ima
 
 The controller and portrait/Duo layout come from the sibling `PortKit` Swift package.
 
+## Metal drawing
+
+The library's **Drawing** setting picks Metal (default) or the NEON software GPU before the game starts. Without the app, `NFS_PS1_GPU=metal` or `neon` picks one, and `NFS_PS1_GPU=compare` draws with NEON and checks each frame against Metal (`NFS_PS1_METAL_SCALE=1` for native size, `NFS_PS1_COMPARE_CSV`, `NFS_PS1_COMPARE_DIR`, `NFS_PS1_COMPARE_FROM`, `NFS_PS1_COMPARE_CMDS=first:count`). At 2× the Metal screen is shown one frame late, so the emulation thread never waits for the GPU. `NFS_PS1_METAL_SYNC_MS=1…8` shows a screen at once when the GPU finishes it within that many milliseconds. It is off by default and not yet measured on a device. `tools/bench.py` runs the recorded race on the Mac.
+
 ## Maintainer build
 
 Tested on Apple Silicon with Xcode 27.2 (27B52), XcodeGen 2.46, Python 3 and Homebrew LLVM 23.1. Xcode supplies the Apple compiler, SDKs and code-signing tools. LLVM supplies llvm-mc and llvm-objcopy for the original MIPS programs. Point LLVM_BIN at the appropriate LLVM bin directory if it differs from the default. An initial checkout requires access to the pinned dependency repositories. Run the following from this source checkout. Use a fresh private work directory for a clean reference recording.
