@@ -46,7 +46,7 @@ def build(work,sdk,titles,out):
     (proj/'Catalog.json').write_text(json.dumps([r for r in catalog if r['id'] in titles]))
     notices=ROOT/'THIRD_PARTY_NOTICES.md'
     core=work/'reference-core'
-    (proj/'THIRD_PARTY_NOTICES.txt').write_text(notices.read_text()+'\n'+(core/'COPYING').read_text())
+    (proj/'THIRD_PARTY_NOTICES.txt').write_text(notices.read_text()+'\n'+(ROOT.parent/'PSTouch-iOS/THIRD_PARTY_NOTICES.md').read_text()+'\n'+(core/'COPYING').read_text())
     xcode=project(work)
     scheme='Desktop' if sdk=='macosx' else 'TV' if sdk.startswith('appletv') else 'Mobile'
     destination={'macosx':'platform=macOS,arch=arm64','iphoneos':'generic/platform=iOS','iphonesimulator':'generic/platform=iOS Simulator','appletvos':'generic/platform=tvOS','appletvsimulator':'generic/platform=tvOS Simulator'}[sdk]

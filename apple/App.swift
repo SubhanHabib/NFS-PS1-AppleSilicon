@@ -32,6 +32,7 @@ struct Launcher: View {
     private var entries: [LauncherItem] {
         var rows = library.installed.map { game in
             LauncherItem(game.id, "Play " + game.title, playable: true) { library.play(game) }
+                .picture(from: library.library.appendingPathComponent(game.id))
         }
         // Apple TV has no Files app or folder picker; its disc import is still to come.
         #if !os(tvOS)
