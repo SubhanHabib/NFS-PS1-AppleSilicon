@@ -27,6 +27,8 @@ int main(int argc,char **argv) {
     if(!ps_start(argv[1],argv[2],argv[3],audio)) {fprintf(stderr,"%s\n",ps_error());return 1;}
     int total=atoi(argv[4]),every=atoi(argv[5]);
     int drive=getenv("PS1_DRIVE") && !strcmp(argv[1],"high-stakes");
+    int stick=0,stickFrom=0; // PS1_STICK=first frame:left stick x
+    if(getenv("PS1_STICK") && sscanf(getenv("PS1_STICK"),"%d:%d",&stickFrom,&stick)!=2) return 2;
     const char *record=getenv("PS1_PCM");
     if(record && !(audioFile=fopen(record,"wb"))) return 2;
     spent=calloc(total,sizeof(double));
@@ -41,6 +43,7 @@ int main(int argc,char **argv) {
             if(i>=a && i<=b)mask|=m;
         }
         if(drive && i>=8050) mask |= ps_test_steer(i);
+        if(stick && i>=stickFrom) ps_set_sticks(stick,0,0,0);
         if(!ps_frame(mask)) {fprintf(stderr,"frame %d: %s\n",i,ps_error());return 1;}
         clock_gettime(CLOCK_MONOTONIC_RAW,&t1);
         spent[i]=(t1.tv_sec-t0.tv_sec)*1e3+(t1.tv_nsec-t0.tv_nsec)/1e6;

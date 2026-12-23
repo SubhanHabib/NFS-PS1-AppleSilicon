@@ -66,7 +66,7 @@ Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first. "Our d
 
 | Year | Game | Our disc | Status |
 | --- | --- | --- | --- |
-| 1996 | The Need for Speed | Europe, `SLES-00223` | Reaches a race in a Mac test, but the car did not move (23 Dec 2026). Not tried on iPad |
+| 1996 | The Need for Speed | Europe, `SLES-00223` | Races in a Mac test (23 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear. Not tried on iPad |
 | 1997 | Need for Speed II | Europe, `SLES-00658` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
 | 1998 | Need for Speed III: Hot Pursuit | Europe, `SLES-01154` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
 | 1999 | High Stakes | USA, `SLUS-00826` | Playable. Steady 60 fps in a race on iPad Pro M4 (22 Dec 2026) |
