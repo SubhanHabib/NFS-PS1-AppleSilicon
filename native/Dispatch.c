@@ -34,10 +34,11 @@ void ps_dispatch(struct psxRegisters *r,unsigned pc,unsigned word) {
     unsigned s=slot(pc);
     if(s<SLOTS && first[s]) {
         unsigned check=ps_word_check(word,active->seed);
+        unsigned top=ps_word_check(word&0xffff0000u,active->seed);
         for(int j=first[s];j;j=next[j]) {
             const Site *site=&active->sites[j-1];
-            if(active->checks[site->routine] == check) {
-                if(site->overlay) lastOverlay=site->overlay;
+            if(active->checks[site->routine] == (site->overlay&PS_PATCHED ? top : check)) {
+                if(site->overlay) lastOverlay=site->overlay&~PS_PATCHED;
                 active->routines[site->routine](r);
                 return;
             }

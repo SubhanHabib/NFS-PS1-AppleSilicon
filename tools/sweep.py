@@ -101,6 +101,39 @@ def kernel_sites():
     return sites
 
 
+# Sony's geometry library copies these 14 words over the start of the exception handler (two nops first).
+HANDLER_PATCH = struct.pack('<14I', 0, 0, 0x241a0100, 0x8f5a0008, 0, 0x8f5a0000, 0, 0x235a0008,
+                            0xaf410004, 0xaf420008, 0xaf43000c, 0xaf5f007c, 0x40026800, 0)
+
+
+def patch_sites(content):
+    """{address: word} a program's own library writes over the exception handler, if it holds that library."""
+    if HANDLER_PATCH not in content: return {}
+    return {0xc80+4*i: word for i, (word,) in enumerate(struct.iter_unpack('<I', HANDLER_PATCH))}
+
+
+def patched_constants(base, payload, targets):
+    """Addresses of constants the program rewrites in its own code (Porsche Unleashed sets its clip window this way).
+
+    The pattern is lui, addiu and sh, a few instructions apart, into the low half of an
+    instruction that loads a constant.
+    """
+    words = struct.unpack(f'<{len(payload)//4}I', payload[:len(payload)//4*4])
+    found, held = set(), {}
+    for i, w in enumerate(words):
+        op, rs, rt, low = w >> 26, w >> 21 & 31, w >> 16 & 31, (w & 0xffff ^ 0x8000)-0x8000
+        value, since = held.get(rs, (0, -9))
+        if op == 15: held[rt] = ((w & 0xffff) << 16, i)
+        elif op == 9 and i-since <= 8: held[rt] = (value+low, i)
+        elif op == 41 and i-since <= 8:
+            at = value+low & 0x1fffffff
+            word = targets.get(at)
+            if word is not None and word >> 26 in (8, 9, 13) and not word >> 21 & 31: found.add(at)
+        elif op in (8, 9, 12, 13, 14, 32, 33, 34, 35, 36, 37, 38): held.pop(rt, None)
+        elif op == 0: held.pop(w >> 11 & 31, None)
+    return found
+
+
 def paired_branches(sites):
     """Branches that sit in another branch's delay slot. The core pairs these up when it runs them."""
     return [a for a, w in sites.items() if is_branch(w) and is_branch(sites.get(a-4, 0))]

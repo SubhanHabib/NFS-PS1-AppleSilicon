@@ -5,7 +5,7 @@ from pathlib import Path
 from homebrew import TITLES
 from iso import Disc
 from retail import RETAIL
-from sweep import sweep, kernel_sites
+from sweep import sweep, kernel_sites, patch_sites, patched_constants
 from reference import original
 import re
 
@@ -52,16 +52,30 @@ def ops(core):
 def lift_static(slug, disc):
     """Take a retail title's code from its disc alone. No recording needed."""
     sites={(pc,word):0 for pc,word in kernel_sites().items()}
+    programs=[]
     for i,(file,digest,load) in enumerate(RETAIL[slug]['code'],1):
         content=disc.read(file)
         if hashlib.sha256(content).hexdigest()!=digest: raise ValueError(f'Different retail revision: {file}')
         entries=[]
+        sites.update({(pc,word):0 for pc,word in patch_sites(content).items()})
         if content[:8]==b'PS-X EXE':
             entry,_,load,size=struct.unpack_from('<IIII',content,16)
             entries,content=[entry],content[2048:2048+size]
         elif content[:4]==b'MWo1': load,=struct.unpack_from('<I',content,8)
-        for pc,word in sweep(load,content,entries).items(): sites[(pc&0x1fffffff,word)]=i
+        code={pc&0x1fffffff:word for pc,word in sweep(load,content,entries).items()}
+        programs.append((load,content,code))
+        sites.update({(pc,word):i for pc,word in code.items()})
+    # A constant that the program rewrites keeps its opcode; the routine reads the constant at run time.
+    main=programs[0][2]
+    for i,(load,content,code) in enumerate(programs,1):
+        for pc in patched_constants(load,content,{**main,**code}):
+            owner,word=(i,code[pc]) if pc in code else (1,main[pc])
+            sites.pop((pc,word),None)
+            sites[(pc,word&0xffff0000)]=owner|PATCHED
     return sites
+
+
+PATCHED=1<<31  # Site.overlay flag, as in native/Dispatch.h
 
 
 def add_traces(sites, traces):
@@ -137,20 +151,26 @@ def write_module(out,slug,sites,decode):
     # its word. Words that share a dispatch slot must have distinct checks.
     shared=defaultdict(set)
     for pc,w in sites: shared[dispatch_slot(pc)].add(w)
+    # A patched site compares the top half of the word only, and is tried first.
+    for (pc,_),layer in sites.items():
+        if layer&PATCHED: shared[dispatch_slot(pc)]|={w&0xffff0000 for w in shared[dispatch_slot(pc)]}
     shared=[ws for ws in shared.values() if len(ws)>1]
     seed=next(s for s in range(1<<16) if all(len({word_check(w,s) for w in ws})==len(ws) for ws in shared))
     # Routine numbers follow the address of first use, not the word's value.
-    order=sorted(sites.items(),key=lambda item:(item[0][0],item[1],word_check(item[0][1],seed),item[0][1]))
-    words=list(dict.fromkeys(w for (_,w),_ in order))
+    order=sorted(sites.items(),key=lambda item:(item[0][0],item[1]&PATCHED,item[1],word_check(item[0][1],seed),item[0][1]))
+    # A patched constant needs a routine of its own, apart from the same word elsewhere.
+    words=list(dict.fromkeys((w,layer&PATCHED) for (_,w),layer in order))
     ids={w:i for i,w in enumerate(words)}
     # Check every site the way ps_select_module() and ps_dispatch() walk them.
     first,chain={},[0]
     for i,((pc,_),_) in enumerate(order,1):
         s=dispatch_slot(pc); chain.append(first.get(s,0)); first[s]=i
-    for (pc,w),_ in order:
+    for (pc,w),layer in order:
         j=first[dispatch_slot(pc)]
-        while word_check(order[j-1][0][1],seed)!=word_check(w,seed): j=chain[j]
-        assert ids[order[j-1][0][1]]==ids[w],(slug,hex(pc))
+        def match(site,flags): return word_check(site[1],seed)==word_check(w&0xffff0000 if flags&PATCHED else w,seed)
+        while not match(*order[j-1]): j=chain[j]
+        (_,got),flags=order[j-1]
+        assert got==(w&0xffff0000 if flags&PATCHED else w),(slug,hex(pc))
     name=lambda i:f'ps_{prefix}_{i}'
     out.mkdir(parents=True,exist_ok=True)
     def store(file, content):
@@ -160,21 +180,21 @@ def write_module(out,slug,sites,decode):
     for start in range(0,len(words),1000):
         lines=['#include "native_semantics.h"']
         for i in range(start,min(start+1000,len(words))):
-            word=words[i]
+            word,patched=words[i]
             fn=decode(word)
             # GTE commands and HLE calls hand the whole word to a shared PCSX
             # function, so the constant would stay in the app. ps_dispatch()
             # runs a routine only for the word in r->code, so pass that.
-            code='r->code' if fn=='psxHLE' or (fn=='psxCOP2_stall' and word>>25&1) else f'0x{word:08x}u'
+            code='r->code' if patched or fn=='psxHLE' or (fn=='psxCOP2_stall' and word>>25&1) else f'0x{word:08x}u'
             call=f'{fn}(r,{code});'
             if fn=='psxCOP2_stall': call=f'if (!(r->CP0.n.SR & (1u<<30))) psxCOPd(r,{code}); else '+call
             lines.append(f'void {name(i)}(psxRegisters *r) {{ {call} }}')
         store(out/f'ops_{start//1000:03}.c','\n'.join(lines)+'\n')
     lines=['#include "Dispatch.h"']+[f'extern void {name(i)}(struct psxRegisters *);' for i in range(len(words))]
     lines+=['static const NativeOp routines[]={',','.join(name(i) for i in range(len(words))),'};',
-            'static const uint16_t checks[]={',','.join(str(word_check(w,seed)) for w in words),'};',
+            'static const uint16_t checks[]={',','.join(str(word_check(w,seed)) for w,_ in words),'};',
             'static const Site sites[]={']
-    lines += [f'{{0x{pc:x},{ids[w]},{layer}}},' for (pc,w),layer in order]
+    lines += [f'{{0x{pc:x},{ids[w,layer&PATCHED]},{layer}u}},' for (pc,w),layer in order]
     lines += ['};','static const char *const layers[]={'+','.join(f'"{n}"' for n in layers(slug))+'};',f'const Module ps_{prefix}_module={{"{slug}",sites,{len(sites)},checks,routines,{seed},layers}};']
     store(out/'map.c','\n'.join(lines)+'\n')
     print(f'{slug}: {len(sites)} address/word pairs, {len(words)} specialized native routines, check seed {seed}',flush=True)

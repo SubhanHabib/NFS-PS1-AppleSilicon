@@ -3,6 +3,9 @@
 struct psxRegisters;
 typedef void (*NativeOp)(struct psxRegisters *);
 typedef struct { uint32_t physical, routine, overlay; } Site;
+// Set in Site.overlay where the program rewrites the instruction's constant.
+// Only the top half of the word is checked; the routine reads the rest from r->code.
+#define PS_PATCHED 0x80000000u
 typedef struct {
     const char *id;
     const Site *sites;
