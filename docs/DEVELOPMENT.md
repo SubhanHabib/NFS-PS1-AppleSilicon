@@ -18,7 +18,7 @@ While playing, open **Menu → Enable MetalFX Temporal (2×)**. Select **Use ori
 
 During a supported 320 × 240 race, the software GPU rasterizes a 640 × 480 image. The player feeds alternating subpixel samples to Apple's temporal scaler and presents its 640 × 480 output at the original 4:3 aspect ratio. It estimates motion from successive scanouts. The PS1 supplies a composited image, so the scaler uses a flat depth input. Uncertain matches feed a reactive mask on supported OS versions. Newly revealed scenery and moving HUD edges can show trails. Video modes without the enhanced sample grid use centered samples. Unsupported GPUs and the iOS simulator use original pixels.
 
-The controller and portrait/Duo layout come from the sibling `PortKit` Swift package.
+The controller and portrait/Duo layout come from the sibling `PSTouch-iOS` Swift package.
 
 ## Metal drawing
 
@@ -79,7 +79,7 @@ The probe uses the same Swift parser as the app. The simulator acceptance driver
 ```sh
 xcrun swiftc -O apple/Disc.swift tools/probe/main.swift -o "$private_dir/probe"
 python3 tests/media.py "$private_dir"
-swift test --package-path ../PortKit
+swift test --package-path ../PSTouch-iOS
 python3 tools/simulator.py SIMULATOR_UDID race
 python3 tools/simulator.py SIMULATOR_UDID load
 ```

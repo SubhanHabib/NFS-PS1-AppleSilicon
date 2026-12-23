@@ -2,9 +2,9 @@ import Foundation
 import Darwin
 import SwiftUI
 import GameController
-import PortKitUI
-import PortKitSaves
-import PortKitLauncher
+import PSTouchUI
+import PSTouchSaves
+import PSTouchLauncher
 #if os(iOS)
 import AVFAudio
 #endif
@@ -140,13 +140,13 @@ final class Library: ObservableObject {
                 try self.fm.createDirectory(at:saves,withIntermediateDirectories:true)
                 // Cross-device saves: bring in newer cards from another device before the game opens them (asking
                 // when both changed), then send them out while it plays and when it closes. Bench cards stay local.
-                let slot="ps1."+revision.id, syncing=saves.path.hasPrefix(self.library.path) && PortKitSaveSync.shared.isOn
+                let slot="ps1."+revision.id, syncing=saves.path.hasPrefix(self.library.path) && PSTouchSaveSync.shared.isOn
                 if syncing {
                     DispatchQueue.main.async { self.message="Syncing saves…" }
                     let synced=DispatchSemaphore(value:0)
                     DispatchQueue.main.async {
-                        PortKitSaveSync.shared.prepareAsking(slot:slot,directory:saves) { result in
-                            NSLog("PortKitSaves %@: %@",slot,result.message); synced.signal()
+                        PSTouchSaveSync.shared.prepareAsking(slot:slot,directory:saves) { result in
+                            NSLog("PSTouchSaves %@: %@",slot,result.message); synced.signal()
                         }
                     }
                     synced.wait()
@@ -165,7 +165,7 @@ final class Library: ObservableObject {
                 #endif
                 ps_audio_start()
                 FrameMailbox.shared.reset()
-                if syncing { self.syncedSaves=(slot,saves); PortKitSaveSync.shared.watch(slot:slot,directory:saves) }
+                if syncing { self.syncedSaves=(slot,saves); PSTouchSaveSync.shared.watch(slot:slot,directory:saves) }
                 DispatchQueue.main.async {self.picture=nil; self.playing=revision; self.launching=false;self.message=""}
                 self.startLoop(revision)
             } catch {self.closeGame(error.localizedDescription)}
@@ -319,7 +319,7 @@ final class Library: ObservableObject {
     private func closeGame(_ reason:String) {
         inboxLock.lock(); loopStop=true; inboxLock.unlock(); wake.signal()
         menuOpen=false;resetInput();ps_end();ps_audio_stop()
-        if let (slot,folder)=syncedSaves { syncedSaves=nil; PortKitSaveSync.shared.stopWatching(slot:slot,directory:folder) }  // sends the closed cards
+        if let (slot,folder)=syncedSaves { syncedSaves=nil; PSTouchSaveSync.shared.stopWatching(slot:slot,directory:folder) }  // sends the closed cards
         FrameMailbox.shared.reset()
         DispatchQueue.main.async {self.playing=nil;self.picture=nil;self.launching=false;self.message=reason}
     }

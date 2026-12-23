@@ -1,7 +1,7 @@
 import SwiftUI
-import PortKitLauncher
-import PortKitUI
-import PortKitCore
+import PSTouchLauncher
+import PSTouchUI
+import PSTouchCore
 import GameController
 
 #if os(iOS)
