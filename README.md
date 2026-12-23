@@ -62,20 +62,35 @@ Your own files aren't changed. After this the app doesn't need them, so you can 
 
 ## Status
 
-Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first. "Our disc" is the copy the port is made from. Other regions need their own build.
+Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first, with each region it came out in. Disc codes are as printed on the case, from Redump's disc list (libretro database copy, November 2026). "(ours)" marks the disc the port is built from. Each disc code needs its own build, so every other code is not tested yet.
 
-| Year | Game | Our disc | Status |
-| --- | --- | --- | --- |
-| 1996 | The Need for Speed | Europe, `SLES-00223` | Races in a Mac test (23 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear. Not tried on iPad |
-| 1997 | Need for Speed II | Europe, `SLES-00658` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
-| 1998 | Need for Speed III: Hot Pursuit | Europe, `SLES-01154` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
-| 1999 | High Stakes | USA, `SLUS-00826` | Playable. Steady 60 fps in a race on iPad Pro M4 (22 Dec 2026) |
-| 2000 | Porsche Unleashed | USA, `SLUS-01104` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
+| Year | Game | Region | Disc code | Status |
+| --- | --- | --- | --- | --- |
+| 1996 | The Need for Speed | Europe and Australia | `SLES-00223` (ours) | Races on Mac |
+|  |  | USA | `SLUS-00204` | Not tested (no disc) |
+|  |  | Japan, as Over Drivin' DX | `SLPS-00327` | Not tested (no disc) |
+| 1997 | Need for Speed II | Europe | `SLES-00658` (ours) | Races on Mac |
+|  |  | USA | `SLUS-00276` | Not tested (no disc) |
+|  |  | Japan, as Over Drivin' II | `SLPS-00895` | Not tested (no disc) |
+| 1998 | Need for Speed III: Hot Pursuit | Europe | `SLES-01154` (ours) | Races on Mac |
+|  |  | USA | `SLUS-00620` | Not tested (no disc) |
+|  |  | Japan, as Over Drivin' III | `SLPS-01593` | Not tested (no disc) |
+| 1999 | High Stakes | USA | `SLUS-00826` (ours) | Playable |
+|  |  | Australia | `SLES-01876` | Not tested (no disc) |
+|  |  | Europe, as Road Challenge | `SLES-01788`, `SLES-01789`, `SLES-01790` | Not tested (no disc) |
+|  |  | Japan, as Over Drivin' IV | `SLPS-02099` | Not tested (no disc) |
+| 2000 | Porsche Unleashed | USA | `SLUS-01104` (ours) | Races on Mac |
+|  |  | Europe, as Porsche 2000 | `SLES-02689`, `SLES-02700` | Not tested (no disc) |
 
-- **Europe discs:** The Need for Speed, Need for Speed II, Need for Speed III
-- **USA discs:** High Stakes, Porsche Unleashed
-- **Not tried on iPad yet:** The Need for Speed, Need for Speed II, Need for Speed III, Porsche Unleashed
-- **Missing discs:** none
+Our discs:
+
+- **The Need for Speed** (`SLES-00223`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear. Not tried on iPad
+- **Need for Speed II** (`SLES-00658`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Not tried on iPad
+- **Need for Speed III** (`SLES-01154`): races and saves in a Mac test (23 Dec 2026). Not tried on iPad
+- **High Stakes** (`SLUS-00826`): playable. Steady 60 fps in a race on iPad Pro M4 (22 Dec 2026)
+- **Porsche Unleashed** (`SLUS-01104`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Not tried on iPad
+- **Missing discs:** none. Every game has one disc
+- **Not listed:** Need for Speed: V-Rally and V-Rally 2 (rally games sold under the Need for Speed name in the USA), and Over Drivin' Skyline Memorial (a Japan-only Nissan version of the first game)
 
 Known issues:
 
