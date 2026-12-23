@@ -19,7 +19,7 @@
 The PS1 game's code is recompiled ahead of time into native ARM code, so it runs as a normal app. The console's graphics, sound and CD drive come from PCSX-ReARMed's open source parts. No BIOS needed.
 
 - **Works now:** Need for Speed: High Stakes (USA, `SLUS-00826`)
-- **Runs in Mac tests, not tried on iPad yet:** The Need for Speed, Need for Speed II, Need for Speed III: Hot Pursuit (Europe) and Porsche Unleashed (USA)
+- **New, races at full speed on iPad in short tests:** The Need for Speed, Need for Speed II, Need for Speed III: Hot Pursuit (Europe) and Porsche Unleashed (USA). Nobody has played them all the way through yet
 - **Not yet:** Road Challenge (the Europe High Stakes)
 - **Game files are not included.** You choose your own copy of the game in the app. The app copies what it needs from it
 
@@ -84,11 +84,11 @@ Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first, with e
 
 Our discs:
 
-- **The Need for Speed** (`SLES-00223`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear. Not tried on iPad
-- **Need for Speed II** (`SLES-00658`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Not tried on iPad
-- **Need for Speed III** (`SLES-01154`): races and saves in a Mac test (23 Dec 2026). Not tried on iPad
+- **The Need for Speed** (`SLES-00223`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (23 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear
+- **Need for Speed II** (`SLES-00658`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (23 Dec 2026)
+- **Need for Speed III** (`SLES-01154`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (23 Dec 2026)
 - **High Stakes** (`SLUS-00826`): playable. Steady 60 fps in a race on iPad Pro M4 (22 Dec 2026)
-- **Porsche Unleashed** (`SLUS-01104`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Not tried on iPad
+- **Porsche Unleashed** (`SLUS-01104`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 60 fps in a short race on iPad Pro M4 (23 Dec 2026)
 - **Missing discs:** none. Every game has one disc
 - **Not listed:** Need for Speed: V-Rally and V-Rally 2 (rally games sold under the Need for Speed name in the USA), and Over Drivin' Skyline Memorial (a Japan-only Nissan version of the first game)
 
@@ -104,11 +104,17 @@ Known issues:
 | High Stakes | iPad Pro M4 | 1× (320×240) | Off | 60.0 |
 | High Stakes | iPad Pro M4 | 2× (640×480) | Off | 60.0 |
 | High Stakes | iPad Pro M4 | 2× (640×480) | Spatial | 60.0 |
+| The Need for Speed | iPad Pro M4 | 2× (640×480) | Spatial | 50.0 |
+| Need for Speed II | iPad Pro M4 | 2× (640×480) | Spatial | 50.0 |
+| Need for Speed III | iPad Pro M4 | 2× (640×480) | Spatial | 50.0 |
+| Porsche Unleashed | iPad Pro M4 | 2× (640×480) | Spatial | 60.0 |
 | High Stakes | iPhone 16 Pro | 1× (320×240) | Off | 60.0 |
 | High Stakes | iPhone 16 Pro | 2× (640×480) | Off | 60.0 |
 | High Stakes | iPhone 16 Pro | 2× (640×480) | Spatial | 60.0 |
 
-Measured on 2 December 2026 with the release build, over 120 seconds of a race each, with no skipped frames and no sound gaps. The game itself draws a new picture on about 50 of every 60 frames. The device was cool.
+The High Stakes iPad rows were measured on 2 December 2026 with the release build, over 120 seconds of a race each, with no skipped frames and no sound gaps. The game itself draws a new picture on about 50 of every 60 frames. The device was cool.
+
+The rows for the other four games come from 50 to 60 second runs on 23 December 2026 (Need for Speed II on build 16, the rest on build 17). Each dropped at most one frame and had no sound gaps.
 
 The iPhone rows come from earlier builds: 1× on build 6 (21 November 2026), 2× on build 8 (23 November). Neither had sound gaps. The 1× run skipped 4 frames in 45 seconds. The phone stayed cool.
 
