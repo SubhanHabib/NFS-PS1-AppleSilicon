@@ -19,7 +19,7 @@
 The PS1 game's code is recompiled ahead of time into native ARM code, so it runs as a normal app. The console's graphics, sound and CD drive come from PCSX-ReARMed's open source parts. No BIOS needed.
 
 - **Works now:** Need for Speed: High Stakes (USA, `SLUS-00826`)
-- **Converted, not tried yet:** The Need for Speed, Need for Speed II, Need for Speed III: Hot Pursuit (Europe) and Porsche Unleashed (USA)
+- **Runs in Mac tests, not tried on iPad yet:** The Need for Speed, Need for Speed II, Need for Speed III: Hot Pursuit (Europe) and Porsche Unleashed (USA)
 - **Not yet:** Road Challenge (the Europe High Stakes)
 - **Game files are not included.** You choose your own copy of the game in the app. The app copies what it needs from it
 
@@ -66,15 +66,15 @@ Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first. "Our d
 
 | Year | Game | Our disc | Status |
 | --- | --- | --- | --- |
-| 1996 | The Need for Speed | Europe, `SLES-00223` | Not tried yet. Converted on 23 Dec 2026, first run not done |
-| 1997 | Need for Speed II | Europe, `SLES-00658` | Not tried yet. Converted on 23 Dec 2026, first run not done |
-| 1998 | Need for Speed III: Hot Pursuit | Europe, `SLES-01154` | Not tried yet. Converted on 23 Dec 2026, first run not done |
+| 1996 | The Need for Speed | Europe, `SLES-00223` | Reaches a race in a Mac test, but the car did not move (23 Dec 2026). Not tried on iPad |
+| 1997 | Need for Speed II | Europe, `SLES-00658` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
+| 1998 | Need for Speed III: Hot Pursuit | Europe, `SLES-01154` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
 | 1999 | High Stakes | USA, `SLUS-00826` | Playable. Steady 60 fps in a race on iPad Pro M4 (22 Dec 2026) |
-| 2000 | Porsche Unleashed | USA, `SLUS-01104` | Not tried yet. Converted on 23 Dec 2026, first run not done |
+| 2000 | Porsche Unleashed | USA, `SLUS-01104` | Drives in a race in a Mac test (23 Dec 2026). Not tried on iPad |
 
 - **Europe discs:** The Need for Speed, Need for Speed II, Need for Speed III
 - **USA discs:** High Stakes, Porsche Unleashed
-- **Not tried yet:** The Need for Speed, Need for Speed II, Need for Speed III, Porsche Unleashed
+- **Not tried on iPad yet:** The Need for Speed, Need for Speed II, Need for Speed III, Porsche Unleashed
 - **Missing discs:** none
 
 Known issues:
