@@ -66,20 +66,20 @@ Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first, with e
 
 | Year | Game | Region | Disc code | Status |
 | --- | --- | --- | --- | --- |
-| 1996 | The Need for Speed | Europe and Australia | `SLES-00223` (ours) | Races on Mac |
+| 1996 | The Need for Speed | Europe and Australia | `SLES-00223` (ours) | Races: 50 fps on iPad |
 |  |  | USA | `SLUS-00204` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' DX | `SLPS-00327` | Not tested (no disc) |
-| 1997 | Need for Speed II | Europe | `SLES-00658` (ours) | Races on Mac |
+| 1997 | Need for Speed II | Europe | `SLES-00658` (ours) | Races: 50 fps on iPad |
 |  |  | USA | `SLUS-00276` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' II | `SLPS-00895` | Not tested (no disc) |
-| 1998 | Need for Speed III: Hot Pursuit | Europe | `SLES-01154` (ours) | Races on Mac |
+| 1998 | Need for Speed III: Hot Pursuit | Europe | `SLES-01154` (ours) | Races: 50 fps on iPad |
 |  |  | USA | `SLUS-00620` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' III | `SLPS-01593` | Not tested (no disc) |
-| 1999 | High Stakes | USA | `SLUS-00826` (ours) | Playable |
+| 1999 | High Stakes | USA | `SLUS-00826` (ours) | Playable: 60 fps on iPad |
 |  |  | Australia | `SLES-01876` | Not tested (no disc) |
 |  |  | Europe, as Road Challenge | `SLES-01788`, `SLES-01789`, `SLES-01790` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' IV | `SLPS-02099` | Not tested (no disc) |
-| 2000 | Porsche Unleashed | USA | `SLUS-01104` (ours) | Races on Mac |
+| 2000 | Porsche Unleashed | USA | `SLUS-01104` (ours) | Races: 60 fps on iPad |
 |  |  | Europe, as Porsche 2000 | `SLES-02689`, `SLES-02700` | Not tested (no disc) |
 
 Our discs:
