@@ -77,5 +77,5 @@ def build(work,sdk,titles,out):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('private');p.add_argument('--sdk',required=True,choices=TRIPLES)
-    p.add_argument('--output',required=True);p.add_argument('--titles',default='high-stakes,vector-run,signal-grid');a=p.parse_args()
+    p.add_argument('--output',required=True);p.add_argument('--titles',default='high-stakes,need-for-speed,vector-run,signal-grid');a=p.parse_args()
     build(external(a.private),a.sdk,a.titles.split(','),external(a.output))

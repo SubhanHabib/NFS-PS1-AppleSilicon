@@ -14,11 +14,11 @@ def configure(core):
     file='libpcsxcore/psxinterpreter.c'
     src=original(core,file)
     src=between(src,'// Subsets','// load delay','#include "Dispatch.h"\n')
-    # Nested branches in delay slots require a separate paired translation.
-    # No observed pilot site uses one. Stop on such a pair until it is lifted.
-    src=between(src,'// tar1 is main branch','static void doBranch(psxRegisters','')
-    src=between(src,'\t// check for branch in delay slot','\n\tdloadStep(regs);',
-                '\tif (unlikely(isBranch(code))) { ps_delay_fault(pc,code); return; }\n')
+    # The Need for Speed has hand-written GTE code with a jump in a branch's delay slot.
+    # The core works out where such a pair goes; the one instruction it then runs is native.
+    src=src.replace('psxBSC[code >> 26](regs, code);\n\t\t\tregs->pc = tar2;','ps_dispatch(regs,tar1,code);\n\t\t\tregs->pc = tar2;')
+    src=src.replace('\t\tlog_unhandled("branch in DS: %08x->%08x\\n", pc, regs->pc);\n','')
+    assert src.count('ps_dispatch(regs,tar1,')==1 and 'branch in DS' not in src
     src=src.replace('psxBSC[code >> 26](regs, code);','ps_dispatch(regs,pc,code);')
     src=src.replace('psxBSC[regs->code >> 26](regs, regs->code);','ps_dispatch(regs,pc,regs->code);')
     src=between(src,'OP(psxSPECIAL)','OP(psxCOP0)','')
@@ -32,7 +32,7 @@ def configure(core):
     header=src[:src.index('static int intInit()')]
     header=between(header,'u32 intFakeFetch(u32 pc)','static u32 INT_ATTR fetchNoCache','')
     header=between(header,'static u32 INT_ATTR fetchNoCache','/**** R3000A Instruction Macros','')
-    header=between(header,'static void doBranch(psxRegisters','static void doBranchReg(',
+    header=between(header,'// tar1 is main branch','static void doBranchReg(',
                    'void ps_native_branch(psxRegisters *,u32,enum R3000Abdt);\n#define doBranch ps_native_branch\n')
     header=between(header,'static inline void execI_(', 'OP(psxRFE)',
                    'void ps_native_swints(psxRegisters *,int);\n#define psxTestSWInts ps_native_swints\n')

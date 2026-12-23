@@ -7,6 +7,13 @@
     "layout": "135c2f48afddd1b285f4ddda8a19edcae91567d45892e20fd1a5441f3e95a6a8"
   },
   {
+    "id": "need-for-speed",
+    "title": "The Need for Speed",
+    "boot": "SLES_002.23",
+    "executable": "2dc64e5dff334f06e46963cb54b06e2c780d6a9d2f2d8a2c0a2a0def6349e2fb",
+    "layout": "8169a7660ae0178f1edc35299e705b1b6c6c835662049afa30d740f275642aaf"
+  },
+  {
     "id": "vector-run",
     "title": "Vector Run",
     "boot": "VECT_000.01",

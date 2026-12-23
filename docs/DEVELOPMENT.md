@@ -1,6 +1,6 @@
 # NFS PS1 for Apple Silicon
 
-A local iPhone, iPad and macOS disc launcher. The device build contains ahead-of-time ARM64 code for US High Stakes (SLUS-00826) and two original test games, Vector Run and Signal Grid. The console hardware and Apple launcher are shared. Players provide the discs. The macOS and device apps use bundle ID `org.nfsrecomp.ps1`.
+A local iPhone, iPad and macOS disc launcher. The device build contains ahead-of-time ARM64 code for US High Stakes (SLUS-00826), the European The Need for Speed (SLES-00223, not yet played through) and two original test games, Vector Run and Signal Grid. The console hardware and Apple launcher are shared. Players provide the discs. The macOS and device apps use bundle ID `org.nfsrecomp.ps1`.
 
 ## Play
 
@@ -32,10 +32,11 @@ Tested on Apple Silicon with Xcode 27.2 (27B52), XcodeGen 2.46, Python 3 and Hom
 cd nfs-ps1-recomp
 private_dir=../PS1-private
 disc_dir='/path/to/Need for Speed - High Stakes (USA)'
+need_for_speed_dir='/path/to/The Need for Speed (Europe)'
 output_dir=../Builds/PS1
 mkdir -p "$private_dir" "$output_dir"
 python3 tools/record.py "$private_dir" "$disc_dir"
-python3 tools/build_core.py "$private_dir" --disc "$disc_dir" --prepare --sdk macosx
+python3 tools/build_core.py "$private_dir" --disc "$disc_dir" --disc "$need_for_speed_dir" --prepare --sdk macosx
 python3 tools/build_core.py "$private_dir" --sdk iphonesimulator
 python3 tools/build_core.py "$private_dir" --sdk iphoneos
 for sdk in macosx iphonesimulator iphoneos; do
@@ -48,9 +49,11 @@ The device archive is NFS-PS1-unsigned.ipa. NFSPS1.app is the native Mac product
 
 ## How the build works
 
-The generator reads the owner's validated executable and overlays, applies the pinned High Stakes function maps and records relocated instructions in a development-only reference run. It emits C routines with fixed guest operands and an address/word registry for each revision. Clang compiles those into ARM64 code. The loader selects the module by the boot name and SHA-256 fingerprints for the boot file and normalized disc layout. That layout includes track order, gaps, indexes, modes and the digest of each referenced file. CUE and BIN basenames can change together. The currently verified representations are complete CUE/BIN sets.
+For High Stakes, the generator reads the owner's validated executable and overlays, applies the pinned High Stakes function maps and records relocated instructions in a development-only reference run. Other retail games need no recording. `tools/retail.py` lists the code files on each disc with their load addresses, and `tools/sweep.py` finds the instructions in them and in the HLE BIOS. Run `python3 tools/iso.py DISC_FOLDER` to list the code files on a new disc. Recordings in `trace/<title>/sites*` of the private directory are added when present.
 
-The shared runtime uses PCSX-ReARMed's open HLE, GTE, DMA, GPU, SPU, CD, pad and serial memory-card implementations. Generated native calls also handle the delay slot. Unknown PC/word pairs and unsupported branch-in-delay pairs stop execution and report the revision, overlay context and PC. Tracing, save states used during development and acceptance controls belong to the developer tools. The shipped player writes a separate card directory per revision.
+The generator emits C routines with fixed guest operands and an address/word registry for each revision. Clang compiles those into ARM64 code. The loader selects the module by the boot name and SHA-256 fingerprints for the boot file and normalized disc layout. That layout includes track order, gaps, indexes, modes and the digest of each referenced file. CUE and BIN basenames can change together. The currently verified representations are complete CUE/BIN sets.
+
+The shared runtime uses PCSX-ReARMed's open HLE, GTE, DMA, GPU, SPU, CD, pad and serial memory-card implementations. Generated native calls also handle the delay slot. A jump in a branch's delay slot follows the core's own rules for such pairs. Unknown PC/word pairs stop execution and report the revision, overlay context and PC. Tracing, save states used during development and acceptance controls belong to the developer tools. The shipped player writes a separate card directory per revision.
 
 The launcher, original test programs, generator, fingerprints and icon belong in the source checkout. Build output, ROM images, boot executables, trace files, generated native routines, recordings and imported saves belong in the separate private directory. Keep the deliverable local. See THIRD_PARTY_NOTICES.md for the upstream inputs.
 
@@ -58,7 +61,7 @@ The launcher, original test programs, generator, fingerprints and icon belong in
 
 | PS1 release family | Current input |
 | --- | --- |
-| Road & Track Presents: The Need for Speed | Awaiting a PS1 disc |
+| Road & Track Presents: The Need for Speed | Europe SLES-00223 supplied. Code converted, not yet run. A PAL game, so 50 fps |
 | Need for Speed II | Awaiting a PS1 disc |
 | Need for Speed III: Hot Pursuit | Awaiting a PS1 disc |
 | Need for Speed: High Stakes / Road Challenge | US SLUS-00826 supplied. Regional Road Challenge revisions need their own executable and disc verification |

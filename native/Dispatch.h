@@ -12,6 +12,7 @@ typedef struct {
     const uint16_t *checks;
     const NativeOp *routines;
     uint32_t seed;
+    const char *const *layers; // names for Site.overlay, for the error message
 } Module;
 // tools/lift.py word_check() must match. The generator picks the seed so that
 // no two words that share a dispatch slot have the same check.
@@ -21,4 +22,3 @@ static inline unsigned ps_word_check(unsigned word,unsigned seed) {
 extern const Module *const modules[];
 extern const unsigned moduleCount;
 void ps_dispatch(struct psxRegisters *,unsigned pc,unsigned word);
-void ps_delay_fault(unsigned pc,unsigned word);

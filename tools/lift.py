@@ -3,6 +3,9 @@ from collections import defaultdict
 import json, hashlib, struct
 from pathlib import Path
 from homebrew import TITLES
+from iso import Disc
+from retail import RETAIL
+from sweep import sweep, kernel_sites
 from reference import original
 import re
 
@@ -46,6 +49,26 @@ def ops(core):
     return decode
 
 
+def lift_static(slug, disc):
+    """Take a retail title's code from its disc alone. No recording needed."""
+    sites={(pc,word):0 for pc,word in kernel_sites().items()}
+    for i,(file,digest,load) in enumerate(RETAIL[slug]['code'],1):
+        content=disc.read(file)
+        if hashlib.sha256(content).hexdigest()!=digest: raise ValueError(f'Different retail revision: {file}')
+        entries=[]
+        if content[:8]==b'PS-X EXE':
+            entry,_,load,size=struct.unpack_from('<IIII',content,16)
+            entries,content=[entry],content[2048:2048+size]
+        for pc,word in sweep(load,content,entries).items(): sites[(pc&0x1fffffff,word)]=i
+    return sites
+
+
+def add_traces(sites, traces):
+    for trace in traces:
+        for pc,word in struct.iter_unpack('<II',trace.read_bytes()):
+            sites.setdefault((pc&0x1fffffff,word),0)
+
+
 def lift(work, core, folder, slug, project):
     sites={}
     def span(base, payload, start, size, overlay):
@@ -77,9 +100,7 @@ def lift(work, core, folder, slug, project):
     if slug=='high-stakes':
         for session in ('race','drive','finish','reload'):
             traces+=list((work/'trace'/session).glob('sites*'))
-    for trace in traces:
-        for pc,word in struct.iter_unpack('<II',trace.read_bytes()):
-            sites.setdefault((pc&0x1fffffff,word),0)
+    add_traces(sites,traces)
     if not traces: raise ValueError('Record HLE and relocated sites on the reference build first')
     return sites
 
@@ -100,6 +121,13 @@ def dispatch_slot(physical):
     if 0x1f800000<=p<0x1f800400: return (0x200000+p-0x1f800000)//4
     if 0x1fc00000<=p<0x1fc80000: return (0x200400+p-0x1fc00000)//4
     raise ValueError(f'Site outside RAM, scratchpad and ROM: {p:x}')
+
+
+def layers(slug):
+    """Names for each site's layer, shown when native code is missing."""
+    if slug=='high-stakes': return ['system / relocated code','boot','FRONT.BIN','NFS4.EXE']
+    if slug in RETAIL: return ['system / relocated code']+[file for file,_,_ in RETAIL[slug]['code']]
+    return ['system / relocated code','boot']
 
 
 def write_module(out,slug,sites,decode):
@@ -146,6 +174,6 @@ def write_module(out,slug,sites,decode):
             'static const uint16_t checks[]={',','.join(str(word_check(w,seed)) for w in words),'};',
             'static const Site sites[]={']
     lines += [f'{{0x{pc:x},{ids[w]},{layer}}},' for (pc,w),layer in order]
-    lines += ['};',f'const Module ps_{prefix}_module={{"{slug}",sites,{len(sites)},checks,routines,{seed}}};']
+    lines += ['};','static const char *const layers[]={'+','.join(f'"{n}"' for n in layers(slug))+'};',f'const Module ps_{prefix}_module={{"{slug}",sites,{len(sites)},checks,routines,{seed},layers}};']
     store(out/'map.c','\n'.join(lines)+'\n')
     print(f'{slug}: {len(sites)} address/word pairs, {len(words)} specialized native routines, check seed {seed}',flush=True)

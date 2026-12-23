@@ -4,7 +4,9 @@ from homebrew import ROOT, external, TITLES, master
 from reference import checkout
 from native_core import configure
 import metal_core
-from lift import lift, ops, write_module
+from lift import lift, lift_static, add_traces, ops, write_module
+from iso import Disc
+from retail import RETAIL
 
 TRIPLES={'macosx':'arm64-apple-macos13','iphonesimulator':'arm64-apple-ios16-simulator','iphoneos':'arm64-apple-ios16','appletvsimulator':'arm64-apple-tvos27.1-simulator','appletvos':'arm64-apple-tvos27.1'}
 def run(args,**kw): subprocess.run(list(map(str,args)),check=True,**kw)
@@ -13,9 +15,20 @@ def flags(sdk):
     sysroot=subprocess.check_output(['xcrun','--sdk',sdk,'--show-sdk-path'],text=True).strip()
     return ['-target',TRIPLES[sdk],'-isysroot',sysroot]
 
-def prepare(work,media,titles):
+def prepare(work,discs,titles):
     core=work/'reference-core'
     checkout(core)
+    boots={}
+    for folder in discs: boots[Disc(folder).boot().upper()]=folder
+    for slug in [t for t in titles if t in RETAIL]:
+        folder=boots.get(RETAIL[slug]['boot'])
+        if not folder: raise ValueError(f"{slug} needs the disc that boots {RETAIL[slug]['boot']}")
+        sites=lift_static(slug,Disc(folder))
+        add_traces(sites,(work/'trace'/slug).glob('sites*'))
+        write_module(work/'translated'/slug,slug,sites,ops(core))
+    titles=[t for t in titles if t not in RETAIL]
+    if not titles: return
+    media=boots.get('SLUS_008.26')
     project=work/'research/high-stakes'
     pin='ae8517ac3504aec781b6d55539e2cac046ad0b6c'
     if not project.exists():
@@ -73,9 +86,9 @@ def build(work,sdk,titles,jobs):
     if sdk=='macosx': run(['xcrun','clang',*target,*inc,'-O2','-DPS1_ACCEPTANCE',ROOT/'tests/runner.c',ROOT/'tests/SimulatorDrive.c',dest/'libPS1.a','-lz','-framework','Metal','-framework','Foundation','-o',dest/'runner'])
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser(); parser.add_argument('private'); parser.add_argument('--disc',type=Path)
+    parser=argparse.ArgumentParser(); parser.add_argument('private'); parser.add_argument('--disc',type=Path,action='append',default=[],help='retail disc folder; repeat for each game')
     parser.add_argument('--prepare',action='store_true'); parser.add_argument('--sdk',choices=TRIPLES); parser.add_argument('--jobs',type=int,default=8)
-    parser.add_argument('--titles',default='high-stakes,vector-run,signal-grid'); args=parser.parse_args()
+    parser.add_argument('--titles',default='high-stakes,need-for-speed,vector-run,signal-grid'); args=parser.parse_args()
     work=external(args.private); titles=[s for s in args.titles.split(',') if s]
     if args.prepare: prepare(work,args.disc,titles)
     if args.sdk: build(work,args.sdk,titles,args.jobs)

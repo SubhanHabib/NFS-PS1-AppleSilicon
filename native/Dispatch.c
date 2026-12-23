@@ -5,7 +5,6 @@ void ps_missing(const char *,const char *,unsigned,unsigned);
 static const Module *active;
 static int *first, *next;
 static unsigned lastOverlay;
-static const char *const names[]={"system / relocated code","boot","FRONT.BIN","NFS4.EXE"};
 enum { RAM=0x200000, SCRATCH=0x400, ROM=0x80000, SLOTS=(RAM+SCRATCH+ROM)/4 };
 static unsigned slot(unsigned pc) {
     unsigned p=pc&0x1fffffff;
@@ -31,7 +30,6 @@ int ps_select_module(const char *id) {
     }
     return 1;
 }
-void ps_delay_fault(unsigned pc,unsigned word) { ps_missing(active->id,names[lastOverlay],pc,word); }
 void ps_dispatch(struct psxRegisters *r,unsigned pc,unsigned word) {
     unsigned s=slot(pc);
     if(s<SLOTS && first[s]) {
@@ -45,5 +43,5 @@ void ps_dispatch(struct psxRegisters *r,unsigned pc,unsigned word) {
             }
         }
     }
-    ps_delay_fault(pc,word);
+    ps_missing(active->id,active->layers[lastOverlay],pc,word);
 }
