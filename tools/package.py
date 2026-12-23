@@ -13,7 +13,7 @@ def project(work):
         run(['xcrun','--sdk','macosx','swift',ROOT/'tools/make_mac_icon.swift',artwork,proj/'TwinRings.iconset'])
         run(['xcrun','iconutil','-c','icns','-o',icon,proj/'TwinRings.iconset'])
     common={'PRODUCT_BUNDLE_IDENTIFIER':'org.nfsrecomp.ps1','PRODUCT_NAME':'NFSPS1','SWIFT_VERSION':'5.0','ARCHS':'arm64','ENABLE_USER_SCRIPT_SANDBOXING':'YES','SWIFT_OBJC_BRIDGING_HEADER':str(ROOT/'apple/Bridge.h'),'HEADER_SEARCH_PATHS':str(ROOT/'native'),'SWIFT_OPTIMIZATION_LEVEL':'-O','ENABLE_DEBUG_DYLIB':'NO','CLANG_ENABLE_OBJC_ARC':'YES'}
-    base={'CFBundleDisplayName':'NFS PS1','CFBundleShortVersionString':'0.1','CFBundleVersion':'15','GCSupportsGameMode':True,'CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleName':'NFSPS1','CFBundlePackageType':'APPL','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleInfoDictionaryVersion':'6.0','LSApplicationCategoryType':'public.app-category.racing-games'}
+    base={'CFBundleDisplayName':'NFS PS1','CFBundleShortVersionString':'0.1','CFBundleVersion':'16','GCSupportsGameMode':True,'CFBundleIdentifier':'$(PRODUCT_BUNDLE_IDENTIFIER)','CFBundleName':'NFSPS1','CFBundlePackageType':'APPL','CFBundleExecutable':'$(EXECUTABLE_NAME)','CFBundleInfoDictionaryVersion':'6.0','LSApplicationCategoryType':'public.app-category.racing-games'}
     targets={}
     for target,mobile in [('Mobile',True),('Desktop',False),('TV',True)]:
         tv=target=='TV'
