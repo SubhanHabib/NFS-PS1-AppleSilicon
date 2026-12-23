@@ -6,7 +6,7 @@
 typedef void (*PSAudio)(const int16_t *stereo, size_t frames);
 int ps_start(const char *module, const char *cue, const char *saveDirectory, PSAudio audio);
 // 1 if the module runs with an analog DualShock, 0 for a digital pad.
-static inline int ps_module_dualshock(const char *module) { return module && !strcmp(module, "high-stakes"); }
+static inline int ps_module_dualshock(const char *module) { return module && (!strcmp(module, "high-stakes") || !strcmp(module, "porsche-unleashed")); }
 void ps_set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry);
 int ps_frame(uint16_t buttons);
 // Same as ps_frame. skipVideo asks the core to skip drawing this frame (game logic and

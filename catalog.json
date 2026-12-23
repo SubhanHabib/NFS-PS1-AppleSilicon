@@ -21,6 +21,20 @@
     "layout": "af0fd7b67c7c2e06c4720897f30e46261e19a9010224059cca6da4b1edbae315"
   },
   {
+    "id": "need-for-speed-iii",
+    "title": "Need for Speed III: Hot Pursuit",
+    "boot": "SLES_011.54",
+    "executable": "f7cc694a087de4bf55180e2c90e1251687c8d2bdaf97d638d90dea5b070861b7",
+    "layout": "710dd58fee466a0bd304d7f15bd2bff2680fcf53450f1c2a913e20f02794be76"
+  },
+  {
+    "id": "porsche-unleashed",
+    "title": "Need for Speed: Porsche Unleashed",
+    "boot": "SLUS_011.04",
+    "executable": "4ad96e4f78f4f8e3eb885b0b751cfdf21f36a8c54fab48d767b4f892a6b3b7aa",
+    "layout": "afd7de6ce8a74747c68acaa21cbcb83233be06e899db39eb80338c0d775d378a"
+  },
+  {
     "id": "vector-run",
     "title": "Vector Run",
     "boot": "VECT_000.01",

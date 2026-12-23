@@ -59,6 +59,7 @@ def lift_static(slug, disc):
         if content[:8]==b'PS-X EXE':
             entry,_,load,size=struct.unpack_from('<IIII',content,16)
             entries,content=[entry],content[2048:2048+size]
+        elif content[:4]==b'MWo1': load,=struct.unpack_from('<I',content,8)
         for pc,word in sweep(load,content,entries).items(): sites[(pc&0x1fffffff,word)]=i
     return sites
 

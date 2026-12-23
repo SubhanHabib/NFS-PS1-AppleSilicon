@@ -1,6 +1,6 @@
 # NFS PS1 for Apple Silicon
 
-A local iPhone, iPad and macOS disc launcher. The device build contains ahead-of-time ARM64 code for US High Stakes (SLUS-00826), the European The Need for Speed (SLES-00223, not yet played through) and two original test games, Vector Run and Signal Grid. The console hardware and Apple launcher are shared. Players provide the discs. The macOS and device apps use bundle ID `org.nfsrecomp.ps1`.
+A local iPhone, iPad and macOS disc launcher. The device build contains ahead-of-time ARM64 code for US High Stakes (SLUS-00826), four more retail games that have not been run yet (see the compatibility inventory) and two original test games, Vector Run and Signal Grid. The console hardware and Apple launcher are shared. Players provide the discs. The macOS and device apps use bundle ID `org.nfsrecomp.ps1`.
 
 ## Play
 
@@ -32,11 +32,11 @@ Tested on Apple Silicon with Xcode 27.2 (27B52), XcodeGen 2.46, Python 3 and Hom
 cd nfs-ps1-recomp
 private_dir=../PS1-private
 disc_dir='/path/to/Need for Speed - High Stakes (USA)'
-need_for_speed_dir='/path/to/The Need for Speed (Europe)'
+games_dir='/path/to/the other four disc folders'
 output_dir=../Builds/PS1
 mkdir -p "$private_dir" "$output_dir"
 python3 tools/record.py "$private_dir" "$disc_dir"
-python3 tools/build_core.py "$private_dir" --disc "$disc_dir" --disc "$need_for_speed_dir" --prepare --sdk macosx
+python3 tools/build_core.py "$private_dir" --disc "$disc_dir" --disc "$games_dir/The Need for Speed (Europe)" --disc "$games_dir/Need for Speed II (Europe)" --disc "$games_dir/Need for Speed III (Europe)" --disc "$games_dir/Porsche Unleashed (USA)" --prepare --sdk macosx
 python3 tools/build_core.py "$private_dir" --sdk iphonesimulator
 python3 tools/build_core.py "$private_dir" --sdk iphoneos
 for sdk in macosx iphonesimulator iphoneos; do
@@ -63,9 +63,9 @@ The launcher, original test programs, generator, fingerprints and icon belong in
 | --- | --- |
 | Road & Track Presents: The Need for Speed | Europe SLES-00223 supplied. Code converted, not yet run. A PAL game, so 50 fps |
 | Need for Speed II | Europe SLES-00658 supplied. Code converted, not yet run. A PAL game, so 50 fps |
-| Need for Speed III: Hot Pursuit | Awaiting a PS1 disc |
+| Need for Speed III: Hot Pursuit | Europe SLES-01154 supplied. Code converted, not yet run. A PAL game, so 50 fps |
 | Need for Speed: High Stakes / Road Challenge | US SLUS-00826 supplied. Regional Road Challenge revisions need their own executable and disc verification |
-| Need for Speed: Porsche Unleashed / Porsche 2000 | Awaiting a PS1 disc |
+| Need for Speed: Porsche Unleashed / Porsche 2000 | US SLUS-01104 supplied. Code converted, not yet run |
 | Need for Speed: V-Rally | Awaiting the North American NFS-branded PS1 disc |
 | Need for Speed: V-Rally 2 | Awaiting the North American NFS-branded PS1 disc |
 | Nissan Presents: Over Drivin' Skyline Memorial | Awaiting the Japanese PS1 disc |

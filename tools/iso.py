@@ -68,6 +68,8 @@ def report(folder):
         if data[:8] == b'PS-X EXE':
             pc, _, load, length = struct.unpack_from('<IIII', data, 16)
             print(f'{name} {size} PS-X EXE pc={pc:08x} load={load:08x} size={length:x} returns={returns} frames={frames} sha256={hashlib.sha256(data).hexdigest()}')
+        elif data[:4] == b'MWo1':  # CodeWarrior overlay, loaded whole, header included
+            print(f'{name} {size} overlay load={struct.unpack_from("<I", data, 8)[0]:08x} returns={returns} frames={frames} sha256={hashlib.sha256(data).hexdigest()}')
         elif returns >= 8 and frames >= 8:
             print(f'{name} {size} code? returns={returns} frames={frames} head={data[:16].hex()}')
 
