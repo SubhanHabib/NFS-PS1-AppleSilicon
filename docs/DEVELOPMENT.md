@@ -62,7 +62,7 @@ The launcher, original test programs, generator, fingerprints and icon belong in
 | PS1 release family | Current input |
 | --- | --- |
 | Road & Track Presents: The Need for Speed | Europe SLES-00223 supplied. Code converted, not yet run. A PAL game, so 50 fps |
-| Need for Speed II | Awaiting a PS1 disc |
+| Need for Speed II | Europe SLES-00658 supplied. Code converted, not yet run. A PAL game, so 50 fps |
 | Need for Speed III: Hot Pursuit | Awaiting a PS1 disc |
 | Need for Speed: High Stakes / Road Challenge | US SLUS-00826 supplied. Regional Road Challenge revisions need their own executable and disc verification |
 | Need for Speed: Porsche Unleashed / Porsche 2000 | Awaiting a PS1 disc |

@@ -88,7 +88,7 @@ def build(work,sdk,titles,jobs):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(); parser.add_argument('private'); parser.add_argument('--disc',type=Path,action='append',default=[],help='retail disc folder; repeat for each game')
     parser.add_argument('--prepare',action='store_true'); parser.add_argument('--sdk',choices=TRIPLES); parser.add_argument('--jobs',type=int,default=8)
-    parser.add_argument('--titles',default='high-stakes,need-for-speed,vector-run,signal-grid'); args=parser.parse_args()
+    parser.add_argument('--titles',default=','.join(['high-stakes',*RETAIL,'vector-run','signal-grid'])); args=parser.parse_args()
     work=external(args.private); titles=[s for s in args.titles.split(',') if s]
     if args.prepare: prepare(work,args.disc,titles)
     if args.sdk: build(work,args.sdk,titles,args.jobs)

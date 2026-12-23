@@ -14,6 +14,13 @@
     "layout": "8169a7660ae0178f1edc35299e705b1b6c6c835662049afa30d740f275642aaf"
   },
   {
+    "id": "need-for-speed-ii",
+    "title": "Need for Speed II",
+    "boot": "SLES_006.58",
+    "executable": "316de785230406f44418b8b476b4e17dc16ca223336f0071eaf3fba5de667d52",
+    "layout": "af0fd7b67c7c2e06c4720897f30e46261e19a9010224059cca6da4b1edbae315"
+  },
+  {
     "id": "vector-run",
     "title": "Vector Run",
     "boot": "VECT_000.01",

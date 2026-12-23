@@ -3,6 +3,7 @@ import argparse, json, os, plistlib, shutil, subprocess, zipfile
 from pathlib import Path
 from homebrew import ROOT, external
 from build_core import TRIPLES, run
+from retail import RETAIL
 
 def project(work):
     proj=work/'xcode'; proj.mkdir(exist_ok=True)
@@ -77,5 +78,5 @@ def build(work,sdk,titles,out):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('private');p.add_argument('--sdk',required=True,choices=TRIPLES)
-    p.add_argument('--output',required=True);p.add_argument('--titles',default='high-stakes,need-for-speed,vector-run,signal-grid');a=p.parse_args()
+    p.add_argument('--output',required=True);p.add_argument('--titles',default=','.join(['high-stakes',*RETAIL,'vector-run','signal-grid']));a=p.parse_args()
     build(external(a.private),a.sdk,a.titles.split(','),external(a.output))
