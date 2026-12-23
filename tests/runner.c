@@ -29,6 +29,7 @@ int main(int argc,char **argv) {
     int drive=getenv("PS1_DRIVE") && !strcmp(argv[1],"high-stakes");
     int stick=0,stickFrom=0; // PS1_STICK=first frame:left stick x
     if(getenv("PS1_STICK") && sscanf(getenv("PS1_STICK"),"%d:%d",&stickFrom,&stick)!=2) return 2;
+    if(getenv("PS1_ENHANCE")) ps_set_enhanced_video(atoi(getenv("PS1_ENHANCE")));
     const char *record=getenv("PS1_PCM");
     if(record && !(audioFile=fopen(record,"wb"))) return 2;
     spent=calloc(total,sizeof(double));

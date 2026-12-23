@@ -94,9 +94,10 @@ fragment FOut psxDraw(VOut in [[stage_in]], ushort4 dst4 [[color(0)]],
   uint stp = 0u;
   bool textured = (f & 8u) != 0u;
   if (textured) {
-    // Polygons round texture coordinates to the nearest texel like NEON (0.5 phase);
-    // rectangles step whole texels.
-    float2 uvf = in.uv + (((f & 0x20u) != 0u) ? 0.001 : 0.5);
+    // Polygons round texture coordinates to the nearest texel like NEON (0.5 phase at 1x).
+    // At 2x a texel covers two pixels, so the phase halves; 0.5 would read the next texel
+    // on the last pixel of a tile. Rectangles step whole texels.
+    float2 uvf = in.uv + (((f & 0x20u) != 0u) ? 0.001 : 0.5 / float(S));
     int2 ti = int2(floor(uvf));
     uint tw = in.tw;
     uint mx = tw & 31u, my = (tw >> 5) & 31u, ox = (tw >> 10) & 31u, oy = (tw >> 15) & 31u;
