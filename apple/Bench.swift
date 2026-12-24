@@ -6,6 +6,7 @@ import QuartzCore
 //   PS1_BENCH_FAST=8000    frames to run unpaced first (menus), no record
 //   PS1_BENCH_LABEL=name   file name under Caches/PS1-Bench
 //   PS1_BENCH_FRESH=1      use an empty memory card in Caches
+//   PS1_BENCH_MUTE=1       play at zero volume
 // Writes one CSV row per second and a JSON summary, then quits the app.
 final class Bench {
     static let shared: Bench? = {

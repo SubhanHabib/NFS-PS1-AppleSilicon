@@ -204,6 +204,8 @@ void ps_audio_start(void) {
         if (AudioQueueAllocateBuffer(queue, frames * 4, &b)) { ps_audio_stop(); return; }
         drain(NULL, queue, b);
     }
+    const char *mute = getenv("PS1_BENCH_MUTE");   // silent test runs; the queue still runs and is measured
+    if (mute && *mute == '1') AudioQueueSetParameter(queue, kAudioQueueParam_Volume, 0);
     if (AudioQueueStart(queue, NULL)) ps_audio_stop();
 }
 

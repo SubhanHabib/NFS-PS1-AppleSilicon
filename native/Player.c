@@ -111,8 +111,11 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     output=audio; pad=0; buffer_status=NULL; skipped=0; fps=60; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
     ps_set_sticks(0,0,0,0);
     dualshock=ps_module_dualshock(module);
-    // At normal speed NFS III draws 47 new pictures a second in a race (lowest 40). At 80 it draws 48.5 (lowest 45).
-    cpu_clock=!strcmp(module,"need-for-speed-iii") ? "80" : "auto";
+    // New pictures a second in a race, at normal speed and at the speed chosen here (percent of a real PS1's clock):
+    // NFS III 47 to 48.5 at 80, NFS II 24 to 45 at 100, High Stakes 39 to 58 at 100. Their race clocks stay right.
+    // Keep Porsche Unleashed at normal speed: it moves the race one step per picture, so more pictures make it run too fast.
+    cpu_clock=!strcmp(module,"need-for-speed-iii") ? "80" :
+              !strcmp(module,"need-for-speed-ii") || !strcmp(module,"high-stakes") ? "100" : "auto";
     retro_set_environment(environment);
     retro_set_video_refresh(video); retro_set_audio_sample(sample); retro_set_audio_sample_batch(samples);
     retro_set_input_poll(poll_pad); retro_set_input_state(input);
