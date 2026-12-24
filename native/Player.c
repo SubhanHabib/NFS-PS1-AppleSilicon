@@ -17,6 +17,7 @@ static bool initialized, loaded;
 static uint16_t pad;
 static int16_t sticks[2][2];
 static bool dualshock;
+static const char *cpu_clock="auto";   // PS1 CPU speed in percent. "auto" is the core's normal speed.
 void ps_set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) {
     sticks[0][0]=lx; sticks[0][1]=ly;
     sticks[1][0]=rx; sticks[1][1]=ry;
@@ -68,6 +69,7 @@ static bool environment(unsigned cmd, void *data) {
             if(!strcmp(v->key,"pcsx_rearmed_rgb32_output")) v->value="enabled";
             else if(!strcmp(v->key,"pcsx_rearmed_neon_enhancement_enable")) v->value=enhanced_video ? "enabled" : "disabled";
             else if(!strcmp(v->key,"pcsx_rearmed_bios")) v->value="HLE";
+            else if(!strcmp(v->key,"pcsx_rearmed_psxclock")) v->value=cpu_clock;
             else if(!strcmp(v->key,"pcsx_rearmed_memcard1")) v->value="serial";
             else if(!strcmp(v->key,"pcsx_rearmed_memcard2")) v->value="disabled";
             // The host decides when to skip (see ps_frame_ex). At most 3 in a row.
@@ -109,6 +111,8 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     output=audio; pad=0; buffer_status=NULL; skipped=0; fps=60; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
     ps_set_sticks(0,0,0,0);
     dualshock=ps_module_dualshock(module);
+    // At normal speed NFS III draws 47 new pictures a second in a race (lowest 40). At 80 it draws 48.5 (lowest 45).
+    cpu_clock=!strcmp(module,"need-for-speed-iii") ? "80" : "auto";
     retro_set_environment(environment);
     retro_set_video_refresh(video); retro_set_audio_sample(sample); retro_set_audio_sample_batch(samples);
     retro_set_input_poll(poll_pad); retro_set_input_state(input);
