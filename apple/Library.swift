@@ -122,13 +122,13 @@ final class Library: ObservableObject {
         let inputs=[p.buttonA.isPressed,p.buttonX.isPressed,p.buttonOptions?.isPressed==true,p.buttonMenu.isPressed,d.up.isPressed,d.down.isPressed,d.left.isPressed,d.right.isPressed,p.buttonB.isPressed,p.buttonY.isPressed,p.leftShoulder.isPressed,p.rightShoulder.isPressed,p.leftTrigger.isPressed,p.rightTrigger.isPressed,p.leftThumbstickButton?.isPressed==true,p.rightThumbstickButton?.isPressed==true]
         return inputs.enumerated().reduce(0) { $1.element ? $0 | (1<<$1.offset) : $0 }
     }
-    func setEnhancedVideo(_ enabled: Bool) {
-        game { ps_set_enhanced_video(enabled ? 1 : 0) }
+    func setRenderScale(_ scale: Int) {
+        game { ps_set_render_scale(Int32(scale)) }
     }
     func play(_ revision: Revision) {
         guard !launching,playing==nil,progress==nil else {return}
         DisplaySettings.prepare()
-        let enhanced = DisplaySettings.enhanced
+        let scale = DisplaySettings.scale
         launching=true; message="Verifying "+revision.title+"…"
         worker.async {
             do {
@@ -152,7 +152,7 @@ final class Library: ObservableObject {
                     synced.wait()
                 }
                 self.resetInput()
-                ps_set_enhanced_video(enhanced ? 1 : 0)
+                ps_set_render_scale(Int32(scale))
                 ps_set_gpu_backend(DisplaySettings.metalDrawing ? 1 : 0)
                 guard ps_start(revision.id,root.appendingPathComponent(info.cue).path,saves.path,ps_audio_feed) != 0 else {throw DiscError(String(cString:ps_error()))}
                 #if os(iOS)

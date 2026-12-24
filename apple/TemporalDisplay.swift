@@ -36,18 +36,18 @@ enum DisplaySettings {
             d.set(defaultRender, forKey: render)
             d.set(true, forKey: renderMigration)
         }
-        if let v = env["PS1_RENDER"].flatMap(Int.init) { d.set(v == 2 ? 2 : 1, forKey: render) }
+        if let v = env["PS1_RENDER"].flatMap(Int.init) { d.set(min(max(v, 1), 4), forKey: render) }
         if let v = env["PS1_METALFX"] { d.set(v, forKey: metalFX) }
         if let v = env["PS1_OUTPUT"].flatMap(Int.init) { d.set(v, forKey: output) }
         if let v = env["NFS_PS1_GPU"], v == "metal" || v == "neon" { d.set(v == "metal" ? "metal" : "software", forKey: drawing) }
     }
-    // The core renders 3D at 2x when asked. MetalFX Temporal needs that 2x sample grid.
-    static func enhanced(render: Int, metalFX: String) -> Bool {
-        render == 2 || (metalFX == "temporal" && TemporalUpscaler.supported)
+    // The scale the 3D is drawn at. MetalFX Temporal always works from a 2x picture.
+    static func scale(render: Int, metalFX: String) -> Int {
+        metalFX == "temporal" && TemporalUpscaler.supported ? 2 : min(max(render, 1), 4)
     }
-    static var enhanced: Bool {
+    static var scale: Int {
         let d = UserDefaults.standard
-        return enhanced(render: d.object(forKey: render) == nil ? defaultRender : d.integer(forKey: render), metalFX: d.string(forKey: metalFX) ?? "off")
+        return scale(render: d.object(forKey: render) == nil ? defaultRender : d.integer(forKey: render), metalFX: d.string(forKey: metalFX) ?? "off")
     }
     static func mode(metalFX: String, output: Int) -> DisplayMode {
         switch metalFX {

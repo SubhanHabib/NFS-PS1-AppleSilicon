@@ -53,7 +53,7 @@ Your own files aren't changed. After this the app doesn't need them, so you can 
 - **iPhone:** turn it to portrait to put the game at the top and the full controller below it
 - **In-game menu:** tap MENU on the touch controls. It pauses the game
 - **Settings** are in the library and in the in-game menu:
-  - **Render:** 2× (sharper 3D, default) or 1× (original)
+  - **Render:** 2× (default), 1× (original), 3× or 4×. 3× and 4× need GPU drawing. MetalFX Temporal always uses 2×
   - **MetalFX:** Off, Spatial or Temporal. The choices depend on your device
   - **Output:** Full screen, 2× (480p), 3× (720p) or 4× (960p)
   - **Performance stats:** shows the frame rate in the top-left corner

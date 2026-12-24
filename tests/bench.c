@@ -1,6 +1,6 @@
 // Headless Mac benchmark for the native player. Same pad drive as tests/runner.c.
 // argv: module cue private-dir frames [first:last:mask ...]
-// Env: PS1_ENHANCE=1 (2x render), PS1_TIME_FROM=<frame> (stats window start),
+// Env: PS1_ENHANCE=1 (2x render), PS1_SCALE=1..4 (any scale), PS1_TIME_FROM=<frame> (stats window start),
 //      PS1_CAPTURE=3000,6000,... (PNG dumps into PS1_OUT, default private-dir),
 //      PS1_DRIVE=1 (steering driver after frame 8050), PS1_FRAMES_CSV=<file>.
 // The GPU plugin entry points are wrapped with timers, so the report splits
@@ -76,7 +76,7 @@ int main(int argc,char **argv) {
     if(argc<5) { fprintf(stderr,"usage: bench module cue private-dir frames [first:last:mask ...]\n"); return 2; }
     if(!ps_start(argv[1],argv[2],argv[3],audio)) {fprintf(stderr,"%s\n",ps_error());return 1;}
     int enhance=getenv("PS1_ENHANCE") && atoi(getenv("PS1_ENHANCE"));
-    ps_set_enhanced_video(enhance);
+    ps_set_render_scale(getenv("PS1_SCALE")?atoi(getenv("PS1_SCALE")):enhance?2:1);
     wrap_gpu();
     int total=atoi(argv[4]);
     int from=getenv("PS1_TIME_FROM")?atoi(getenv("PS1_TIME_FROM")):0;

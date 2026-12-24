@@ -1,7 +1,7 @@
-// PS1 GPU commands drawn with Metal at 2x into a 2048x1024 R16Uint copy of VRAM.
+// PS1 GPU commands drawn with Metal at 2x, 3x or 4x into a scaled R16Uint copy of VRAM.
 // Command parsing and cycle counts follow the NEON renderer (psx_gpu_parse.c),
 // so the game sees the same GPU timing. Pixels stay on the GPU; gpu.vram is
-// brought up to date only when the CPU reads VRAM or shows a non-2x screen.
+// brought up to date only when the CPU reads VRAM or shows an original-size screen.
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <stdio.h>
@@ -14,9 +14,9 @@
 #include "plugin_lib.h"
 #include "MetalGPU.h"
 
-// Scale of the GPU copy of VRAM: 2 (default) or 1 (NFS_PS1_METAL_SCALE=1, for checks
-// against the NEON renderer). Read once, when Metal starts.
-static int SC = 2;
+// Scale of the GPU copy of VRAM: 2 (default), 3 or 4 from metal_set_render_scale(), or 1
+// (NFS_PS1_METAL_SCALE=1, for checks against the NEON renderer).
+static int SC = 2, g_wantScale = 2;
 #define VW (1024 * SC)
 #define VH (512 * SC)
 // Shadow mode: NEON owns gpu.vram and the screen; Metal draws the same commands
@@ -59,7 +59,7 @@ vertex VOut psxVertex(uint vid [[vertex_id]], const device Vtx *vb [[buffer(0)]]
 constant int DITHER[16] = { -4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2 };
 
 static inline uint vr_at(texture2d<ushort, access::read> t, int x, int y) {
-  return uint(t.read(uint2(uint(x) & uint(1024 * S - 1), uint(y) & uint(512 * S - 1))).r);
+  return uint(t.read(uint2(uint(x) % uint(1024 * S), uint(y) % uint(512 * S))).r);
 }
 
 struct FOut { ushort4 c [[color(0)]]; };
@@ -150,9 +150,26 @@ kernel void psxScanout(texture2d<ushort, access::read> v [[texture(0)]],
                        constant int4 &p [[buffer(1)]],
                        uint2 g [[thread_position_in_grid]]) {
   if (g.x >= 1024u || g.y >= uint(p.z)) return;
-  uint x = (uint(p.x) + g.x) & uint(1024 * S - 1);
-  uint y = (uint(p.y) + g.y) & uint(512 * S - 1);
+  uint x = (uint(p.x) + g.x) % uint(1024 * S);
+  uint y = (uint(p.y) + g.y) % uint(512 * S);
   out[g.y * 1024u + g.x] = v.read(uint2(x, y)).r;
+}
+
+// Finished screen above 2x: XRGB pixels with the black border, straight for the display.
+// p: picture x, y, width, height in VRAM. q: left and top border, screen width and height.
+kernel void psxPicture(texture2d<ushort, access::read> v [[texture(0)]],
+                       device uint *out [[buffer(0)]],
+                       constant int4 *p [[buffer(1)]],
+                       uint2 g [[thread_position_in_grid]]) {
+  int4 r = p[0], q = p[1];
+  int2 at = int2(g) - q.xy;
+  uint c = 0u;
+  if (at.x >= 0 && at.y >= 0 && at.x < r.z && at.y < r.w) {
+    uint s = v.read(uint2(uint(r.x + at.x) % uint(1024 * S), uint(r.y + at.y) % uint(512 * S))).r;
+    c = ((s & 31u) << 19) | ((s & 0x3E0u) << 6) | ((s >> 7) & 0xF8u);
+    c |= (c >> 5) & 0x070707u;
+  }
+  out[g.y * uint(q.z) + g.x] = c;
 }
 
 kernel void psxDownload(texture2d<ushort, access::read> v [[texture(0)]],
@@ -188,7 +205,7 @@ typedef struct { int x, y, r, g, b, u, v; } V;
 static id<MTLDevice> g_dev;
 static id<MTLCommandQueue> g_queue;
 static id<MTLRenderPipelineState> g_pso;
-static id<MTLComputePipelineState> g_csScan, g_csDown;
+static id<MTLComputePipelineState> g_csScan, g_csDown, g_csPicture;
 static id<MTLTexture> g_vram, g_vramRead;
 static id<MTLBuffer> g_dlBuf;
 static id<MTLCommandBuffer> g_cb, g_lastCb;
@@ -201,7 +218,11 @@ static NSMutableArray<id<MTLBuffer>> *g_vtxBufs, *g_upBufs;  // staging chunks o
 static NSMutableArray<id<MTLBuffer>> *g_vtxSets[2], *g_upSets[2];
 static id<MTLBuffer> g_scanBufs[2];
 static id<MTLCommandBuffer> g_frameCb[2];
-static int g_set, g_scanW[2], g_scanH[2], g_scanOk[2], g_scanP[2][4];
+static int g_set, g_scanW[2], g_scanH[2], g_scanOk[2], g_scanP[2][8];
+// Above 2x the core only carries a small stand-in; the player takes the real screen from here.
+static const uint32_t *g_picture;
+static int g_pictureW, g_pictureH;
+static uint16_t g_standIn[1024 * 4];
 static int g_late;     // the screen shown is older than the newest scan
 static int g_gpuWork;  // GPU work was encoded since the last 2x scan
 static NSUInteger g_vtxIdx, g_upIdx;
@@ -989,13 +1010,44 @@ void metal_scanout_native(int y, int h)
 // within NFS_PS1_METAL_SYNC_MS. While a newer screen
 // waits (metal_frame_pending), gpulib calls again at the next vblank; with nothing
 // drawn since, that call shows the newest screen.
+static void *give_screen(int i, int *x, int *y, int *w, int *h, int *vram_h)
+{
+  st[ST_SCANOUTS]++;
+  *x = 0;
+  *y = 0;
+  *vram_h = 1024;
+  if (SC > 2) {
+    g_picture = (const uint32_t *)g_scanBufs[i].contents;
+    g_pictureW = g_scanW[i];
+    g_pictureH = g_scanH[i];
+    *w = 16;
+    *h = 1;
+    return g_standIn;
+  }
+  *w = g_scanW[i];
+  *h = g_scanH[i];
+  return g_scanBufs[i].contents;
+}
+
 static void *get_enhancement_buffer(int *x, int *y, int *w, int *h, int *vram_h)
 {
   int rows = *h * SC, cols = imin(1024, (gpu.screen.w * SC + 31) & ~31);
   if (rows <= 0 || cols <= 0) return NULL;
   if (rows > 1024) rows = 1024;
   int cur = g_set, prev = cur ^ 1;
-  int p[4] = { *x * SC, *y * SC, rows, cols };
+  int p[8] = { *x * SC, *y * SC, rows, cols };
+  if (SC > 2) {
+    // The core has already set its 2x output size for this screen.
+    int outW = gpu.state.w_out_old / 2 * SC, outH = gpu.state.h_out_old / 2 * SC;
+    if (outW <= 0 || outH <= 0 || outW > 512 * SC || outH > 256 * SC) return NULL;
+    p[0] += imax(0, -gpu.screen.x) * SC;
+    p[2] = *w * SC;
+    p[3] = *h * SC;
+    p[4] = imax(0, gpu.screen.x) * SC;
+    p[5] = imax(0, gpu.screen.y) * SC;
+    p[6] = cols = outW;
+    p[7] = rows = outH;
+  }
   if (!g_gpuWork && g_scanOk[prev] && !memcmp(p, g_scanP[prev], sizeof(p))) {
     @autoreleasepool {
       if (g_frameCb[prev]) {
@@ -1005,19 +1057,13 @@ static void *get_enhancement_buffer(int *x, int *y, int *w, int *h, int *vram_h)
       }
     }
     g_late = 0;
-    st[ST_SCANOUTS]++;
-    *x = 0;
-    *y = 0;
-    *w = g_scanW[prev];
-    *h = g_scanH[prev];
-    *vram_h = 1024;
-    return g_scanBufs[prev].contents;
+    return give_screen(prev, x, y, w, h, vram_h);
   }
   @autoreleasepool {
     end_pass();
     ensure_cb();
     id<MTLComputeCommandEncoder> ce = [g_cb computeCommandEncoder];
-    [ce setComputePipelineState:g_csScan];
+    [ce setComputePipelineState:SC > 2 ? g_csPicture : g_csScan];
     [ce setTexture:g_vram atIndex:0];
     [ce setBuffer:g_scanBufs[cur] offset:0 atIndex:0];
     [ce setBytes:p length:sizeof(p) atIndex:1];
@@ -1027,8 +1073,8 @@ static void *get_enhancement_buffer(int *x, int *y, int *w, int *h, int *vram_h)
     g_gpuWork = 0;
     g_frameCb[cur] = g_lastCb;
     memcpy(g_scanP[cur], p, sizeof(p));
-    g_scanW[cur] = *w * SC;
-    g_scanH[cur] = *h * SC;
+    g_scanW[cur] = SC > 2 ? cols : *w * SC;
+    g_scanH[cur] = SC > 2 ? rows : *h * SC;
     g_scanOk[cur] = 1;
     int show = g_scanOk[prev] ? prev : cur;
     if (show != cur && g_syncUs > 0) {
@@ -1050,13 +1096,7 @@ static void *get_enhancement_buffer(int *x, int *y, int *w, int *h, int *vram_h)
     g_vtxBufs = g_vtxSets[prev];
     g_upBufs = g_upSets[prev];
     reset_arenas();
-    st[ST_SCANOUTS]++;
-    *x = 0;
-    *y = 0;
-    *w = g_scanW[show];
-    *h = g_scanH[show];
-    *vram_h = 1024;
-    return g_scanBufs[show].contents;
+    return give_screen(show, x, y, w, h, vram_h);
   }
 }
 
@@ -1081,7 +1121,8 @@ static int build(void)
   g_pso = [g_dev newRenderPipelineStateWithDescriptor:pd error:&err];
   g_csScan = [g_dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"psxScanout"] error:&err];
   g_csDown = [g_dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"psxDownload"] error:&err];
-  if (!g_pso || !g_csScan || !g_csDown) {
+  g_csPicture = [g_dev newComputePipelineStateWithFunction:[lib newFunctionWithName:@"psxPicture"] error:&err];
+  if (!g_pso || !g_csScan || !g_csDown || !g_csPicture) {
     fprintf(stderr, "MetalGPU: pipeline failed: %s\n", err.localizedDescription.UTF8String);
     return -1;
   }
@@ -1093,7 +1134,8 @@ static int build(void)
   td.usage = MTLTextureUsageShaderRead;
   g_vramRead = [g_dev newTextureWithDescriptor:td];
   for (int i = 0; i < 2; i++) {
-    g_scanBufs[i] = [g_dev newBufferWithLength:1024 * 1024 * 2 options:MTLResourceStorageModeShared];
+    g_scanBufs[i] = [g_dev newBufferWithLength:SC > 2 ? (NSUInteger)(512 * SC) * (256 * SC) * 4 : 1024 * 1024 * 2
+                                       options:MTLResourceStorageModeShared];
     g_vtxSets[i] = [NSMutableArray array];
     g_upSets[i] = [NSMutableArray array];
     chunk(g_vtxSets[i], 0);
@@ -1126,12 +1168,66 @@ static void clear_vram(void)
   [cb waitUntilCompleted];
 }
 
+// Nothing drawn, queued or shown yet.
+static void start_state(void)
+{
+  clear_vram();
+  g_set = 0;
+  g_vtxBufs = g_vtxSets[0];
+  g_upBufs = g_upSets[0];
+  g_scanOk[0] = g_scanOk[1] = 0;
+  g_picture = NULL;
+  g_late = 0;
+  reset_arenas();
+  memset(g_dirty, 0, sizeof(g_dirty));
+  memset(g_gpuonly, 0, sizeof(g_gpuonly));
+  g_anyDirty = 0;
+  g_wantSc = g_encSc = kFull;
+  update_draw_area();
+}
+
+// Change the scale while a game runs: bring VRAM back at original size, then start again from it.
+// What is on the screen looks original for one frame, until the game draws the next.
+static void rescale(void)
+{
+  @autoreleasepool {
+    int old = SC;
+    metal_vram_read(0, 0, 1024, 512);
+    wait_all();
+    SC = g_wantScale;
+    if (build() != 0) {
+      SC = g_wantScale = old;
+      if (build() != 0) { fprintf(stderr, "MetalGPU: could not change the scale\n"); return; }
+    }
+    start_state();
+    upload_rect(0, 0, 1024, 512);
+  }
+}
+
+void metal_set_render_scale(int scale)
+{
+  g_wantScale = imax(2, imin(4, scale));
+  if (g_ready && !g_shadow && SC > 1 && SC != g_wantScale) rescale();
+}
+
+int metal_render_scale(void) { return SC; }
+
+const uint32_t *metal_take_picture(int *w, int *h)
+{
+  const uint32_t *p = g_picture;
+  g_picture = NULL;
+  *w = g_pictureW;
+  *h = g_pictureH;
+  return p;
+}
+
 int metal_renderer_init(void)
 {
   @autoreleasepool {
+    const char *one = getenv("NFS_PS1_METAL_SCALE");
+    const int scale = one && atoi(one) == 1 ? 1 : g_wantScale;
     if (!g_dev) {
-      const char *scale = getenv("NFS_PS1_METAL_SCALE");
-      SC = scale && atoi(scale) == 1 ? 1 : 2;
+      SC = scale;
       const char *sync = getenv("NFS_PS1_METAL_SYNC_MS");
       g_syncUs = sync ? imax(0, imin(8, atoi(sync))) * 1000 : 0;
       g_dev = MTLCreateSystemDefaultDevice();
@@ -1141,22 +1237,15 @@ int metal_renderer_init(void)
       if (build() != 0) { g_dev = nil; return -1; }
     } else {
       wait_all();
+      if (SC != scale) {
+        SC = scale;
+        if (build() != 0) { g_dev = nil; return -1; }
+      }
     }
-    clear_vram();
-    g_set = 0;
-    g_vtxBufs = g_vtxSets[0];
-    g_upBufs = g_upSets[0];
-    g_scanOk[0] = g_scanOk[1] = 0;
-    g_late = 0;
-    reset_arenas();
-    memset(g_dirty, 0, sizeof(g_dirty));
-    memset(g_gpuonly, 0, sizeof(g_gpuonly));
-    g_anyDirty = 0;
     g_tpage = g_texwin = g_mask = 0;
     g_dx1 = g_dy1 = g_dx2 = g_dy2 = g_offx = g_offy = 0;
     g_e1dither = g_dither = 0;
-    g_wantSc = g_encSc = kFull;
-    update_draw_area();
+    start_state();
     g_ready = 1;
   }
   return 0;
@@ -1184,7 +1273,7 @@ void metal_renderer_set_config(const struct rearmed_cbs *cbs)
   // right after this, and cbs is the core's own writable pl_rearmed_cbs.
   if (cbs->thread_rendering) ((struct rearmed_cbs *)cbs)->thread_rendering = 0;
   if (g_shadow) return;
-  if (SC == 2) {
+  if (SC >= 2) {
     gpu.get_enhancement_bufer = get_enhancement_buffer;
     if (cbs->pl_set_gpu_caps) cbs->pl_set_gpu_caps(GPU_CAP_SUPPORTS_2X);
   }

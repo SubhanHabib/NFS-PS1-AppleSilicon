@@ -22,6 +22,12 @@ void metal_vram_read(int x, int y, int w, int h);      // GPU VRAM -> gpu.vram
 void metal_scanout_native(int y, int h);              // display rows -> gpu.vram (no 2x)
 int  metal_frame_pending(void);  // 1 while a newer 2x screen than the one shown waits
 
+// Drawing scale: 2 (default), 3 or 4. Call on the game's own queue, before or during a game.
+void metal_set_render_scale(int scale);
+int  metal_render_scale(void);
+// Above 2x: the newest finished screen (XRGB), once per screen, else NULL. Valid until the next frame runs.
+const uint32_t *metal_take_picture(int *w, int *h);
+
 // Counters since start: draw calls, primitives, render passes, texture syncs,
 // downloads, uploads, GPU waits, scanouts.
 void metal_gpu_stats(unsigned long long out[8]);

@@ -14,7 +14,8 @@ int ps_frame(uint16_t buttons);
 int ps_frame_ex(uint16_t buttons, int skipVideo);
 double ps_fps(void);
 unsigned ps_skipped_frames(void);
-void ps_set_enhanced_video(int enable);
+// 1 shows the original resolution, 2 draws at 2x. 3 and 4 need Metal: the CPU renderer stays at 2x.
+void ps_set_render_scale(int scale);
 uint64_t ps_video_serial(void);
 unsigned ps_sample_grid(void);
 const uint32_t *ps_pixels(void);

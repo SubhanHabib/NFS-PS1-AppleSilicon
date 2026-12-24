@@ -64,7 +64,7 @@ struct GameScreen: View {
     @ViewBuilder private func gameDisplay(_ frame: VideoFrame) -> some View {
         GameDisplay(mode: upscaleFailed ? .sharp : DisplaySettings.mode(metalFX: metalFX, output: outputScale)) {
             upscaleFailed = true
-            library.setEnhancedVideo(renderScale == 2)
+            library.setRenderScale(renderScale)
         }
     }
 
@@ -141,7 +141,7 @@ struct GameScreen: View {
         let settings = GameSettings.shared
         let render = settings.value(forKey: DisplaySettings.render, title: nil) as? Int ?? DisplaySettings.defaultRender
         let upscaler = settings.value(forKey: DisplaySettings.metalFX, title: nil) as? String ?? "off"
-        library.setEnhancedVideo(DisplaySettings.enhanced(render: render, metalFX: upscaler))
+        library.setRenderScale(DisplaySettings.scale(render: render, metalFX: upscaler))
     }
     // Return, the shared settings list (the same rows as the launcher's settings), then Quit.
     private var menuItems: [LauncherItem] {

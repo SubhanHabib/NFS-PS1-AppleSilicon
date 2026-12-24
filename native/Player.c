@@ -2,6 +2,7 @@
 #include "libretro.h"
 #ifndef PS_REFERENCE
 #include "gpu.h"
+#include "MetalGPU.h"
 #endif
 #include <stdbool.h>
 #include <setjmp.h>
@@ -25,14 +26,20 @@ void ps_set_sticks(int16_t lx, int16_t ly, int16_t rx, int16_t ry) {
 static bool enhanced_video, video_option_changed;
 static unsigned width, height, sample_grid = 1;
 static uint64_t video_serial;
-void ps_set_enhanced_video(int enable) {
-    if (enhanced_video == (enable != 0)) return;
-    enhanced_video = enable != 0;
+static uint32_t pixels[2048*1024];
+static const uint32_t *shown = pixels;
+void ps_set_render_scale(int scale) {
+    // The last picture may sit in a Metal buffer that a new scale replaces.
+    if(shown!=pixels) { memcpy(pixels,shown,(size_t)width*height*4); shown=pixels; }
+#ifndef PS_REFERENCE
+    metal_set_render_scale(scale);
+#endif
+    if (enhanced_video == (scale > 1)) return;
+    enhanced_video = scale > 1;
     video_option_changed = true;
 }
 uint64_t ps_video_serial(void) { return video_serial; }
 unsigned ps_sample_grid(void) { return sample_grid; }
-static uint32_t pixels[1024*512];
 static PSAudio output;
 static retro_audio_buffer_status_callback_t buffer_status;
 static double fps = 60;
@@ -86,7 +93,17 @@ static void video(const void *data,unsigned w,unsigned h,size_t pitch) {
     if(!w || !h || w>1024 || h>512 || pitch<w*4) return;
     width=w; height=h;
     ++video_serial;
+    shown=pixels;
 #ifndef PS_REFERENCE
+    // Above 2x Metal hands over its own picture. Without one, the screen was blanked.
+    if(ps_gpu_backend() && metal_render_scale()>2 && gpu.state.enhancement_active) {
+        int pw=0,ph=0; const uint32_t *picture=metal_take_picture(&pw,&ph);
+        sample_grid=metal_render_scale();
+        if(picture) { shown=picture; width=pw; height=ph; return; }
+        width=w/2*sample_grid; height=h/2*sample_grid;
+        memset(pixels,0,(size_t)width*height*4);
+        return;
+    }
     sample_grid = gpu.state.enhancement_active && w == 2u * gpu.screen.hres && !(h & 1) ? 2 : 1;
 #endif
     for(unsigned y=0;y<h;y++) memcpy(pixels+w*y,(const char *)data+y*pitch,w*4);
@@ -108,7 +125,7 @@ int ps_start(const char *module,const char *cue,const char *saveDirectory,PSAudi
     if(!ps_select_module(module)) {strcpy(error,"No native module for this revision");return 0;}
 #endif
     if(setjmp(fault)) return 0;
-    output=audio; pad=0; buffer_status=NULL; skipped=0; fps=60; width=height=0; video_serial=0; sample_grid=1; video_option_changed=false;
+    output=audio; pad=0; buffer_status=NULL; skipped=0; fps=60; width=height=0; video_serial=0; sample_grid=1; shown=pixels; video_option_changed=false;
     ps_set_sticks(0,0,0,0);
     dualshock=ps_module_dualshock(module);
     // New pictures a second in a race, at normal speed and at the speed chosen here (percent of a real PS1's clock):
@@ -148,7 +165,7 @@ int ps_frame_ex(uint16_t buttons, int skipVideo) {
     }
     retro_run(); return 1;
 }
-const uint32_t *ps_pixels(void) {return pixels;}
+const uint32_t *ps_pixels(void) {return shown;}
 unsigned ps_width(void) {return width;}
 unsigned ps_height(void) {return height;}
 const char *ps_error(void) {return error;}

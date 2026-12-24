@@ -8,15 +8,18 @@ import PSTouchCore
 extension DisplaySettings {
     static func registerMenu() {
         let settings = GameSettings.shared
-        let scale = GameSetting(key: render, title: "Render", values: [1, 2],
-                                 labels: ["1× (original)", "2× (sharper 3D)"], defaultValue: defaultRender)
+        let scale = GameSetting(key: render, title: "Render", values: [1, 2, 3, 4],
+                                 labels: ["1× (original)", "2×", "3×", "4×"], defaultValue: defaultRender)
         scale.icon = "square.resize"
         scale.note = { value, _ in
-            (value as? Int) == 1 && currentMetalFX == "temporal" ? "2× while MetalFX Temporal is on" : nil
+            let chosen = value as? Int ?? defaultRender
+            if chosen != 2, currentMetalFX == "temporal" { return "2× while MetalFX Temporal is on" }
+            if chosen > 2, !metalDrawing { return "2× while Drawing is CPU" }
+            return nil
         }
-        // Temporal needs 2×. Going to 1× switches to Spatial.
+        // Temporal needs 2×. Any other choice switches to Spatial.
         scale.didChange = { value, _ in
-            if (value as? Int) == 1, currentMetalFX == "temporal" {
+            if (value as? Int ?? defaultRender) != 2, currentMetalFX == "temporal" {
                 settings.setValue(SpatialUpscaler.supported ? "spatial" : "off", forKey: metalFX, title: nil)
             }
         }
