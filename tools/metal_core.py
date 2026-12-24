@@ -54,6 +54,12 @@ def configure(core):
                         '      memcpy(freeze->ulControl, gpu.regs')
     text = replace_once(text, '  if (updated) {\n    gpu.state.fb_dirty_display_area = 0;',
                         '  if (updated) {\n    gpu.state.fb_dirty_display_area = renderer_frame_pending();')
+    # The core counts frames at the end of vblank but shows the picture at its start. A game
+    # that flips during vblank had already flipped in the same counted frame, so the core
+    # kept that finished picture off the screen when frame skipping is available.
+    text = replace_once(text, '          if (flip_delay)\n            decide_frameskip(&gpu, flip_delay);\n',
+                        '          if (flip_delay)\n            decide_frameskip(&gpu, flip_delay);\n'
+                        '          else if (!gpu.frameskip.active)\n            gpu.frameskip.frame_ready = 1;\n')
     write(core, rel, text)
 
     rel = 'plugins/gpulib/vout_pl.c'
