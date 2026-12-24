@@ -124,4 +124,6 @@ See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Legal
 
+Our code is under the MIT licence: see [LICENSE](LICENSE). The app is built with PCSX-ReARMed, which is under the GPL (version 2 or later), so a built app is covered by the GPL as a whole.
+
 This project has no connection to Electronic Arts or Sony. It contains no game data and no BIOS. You need your own copy of the game. Third-party licenses are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
