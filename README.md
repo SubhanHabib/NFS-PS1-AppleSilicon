@@ -62,14 +62,14 @@ Your own files aren't changed. After this the app doesn't need them, so you can 
 
 ## Status
 
-Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first, with each region it came out in. Disc codes are as printed on the case, from Redump's disc list (libretro database copy, November 2026). "(ours)" marks the disc the port is built from. Each disc code needs its own build, so every other code is not tested yet.
+Checked on 25 December 2026. Every PS1 Need for Speed game, oldest first, with each region it came out in. Disc codes are as printed on the case, from Redump's disc list (libretro database copy, November 2026). "(ours)" marks the disc the port is built from. Each disc code needs its own build, so every other code is not tested yet. The fps here is new pictures per second in a race, measured on an iPad Pro M4 at 2×. Every game runs at its full speed.
 
 | Year | Game | Region | Disc code | Status |
 | --- | --- | --- | --- | --- |
-| 1996 | The Need for Speed | Europe and Australia | `SLES-00223` (ours) | Races: 50 fps on iPad |
+| 1996 | The Need for Speed | Europe and Australia | `SLES-00223` (ours) | Races: 33 fps on iPad |
 |  |  | USA | `SLUS-00204` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' DX | `SLPS-00327` | Not tested (no disc) |
-| 1997 | Need for Speed II | Europe | `SLES-00658` (ours) | Races: 50 fps on iPad |
+| 1997 | Need for Speed II | Europe | `SLES-00658` (ours) | Races: 46 fps on iPad |
 |  |  | USA | `SLUS-00276` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' II | `SLPS-00895` | Not tested (no disc) |
 | 1998 | Need for Speed III: Hot Pursuit | Europe | `SLES-01154` (ours) | Races: 50 fps on iPad |
@@ -79,16 +79,16 @@ Checked on 23 December 2026. Every PS1 Need for Speed game, oldest first, with e
 |  |  | Australia | `SLES-01876` | Not tested (no disc) |
 |  |  | Europe, as Road Challenge | `SLES-01788`, `SLES-01789`, `SLES-01790` | Not tested (no disc) |
 |  |  | Japan, as Over Drivin' IV | `SLPS-02099` | Not tested (no disc) |
-| 2000 | Porsche Unleashed | USA | `SLUS-01104` (ours) | Races: 60 fps on iPad |
+| 2000 | Porsche Unleashed | USA | `SLUS-01104` (ours) | Races: 31 fps on iPad |
 |  |  | Europe, as Porsche 2000 | `SLES-02689`, `SLES-02700` | Not tested (no disc) |
 
 Our discs:
 
-- **The Need for Speed** (`SLES-00223`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (23 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear
-- **Need for Speed II** (`SLES-00658`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (23 Dec 2026)
-- **Need for Speed III** (`SLES-01154`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (23 Dec 2026)
-- **High Stakes** (`SLUS-00826`): playable. Steady 60 fps in a race on iPad Pro M4 (22 Dec 2026)
-- **Porsche Unleashed** (`SLUS-01104`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 60 fps in a short race on iPad Pro M4 (23 Dec 2026)
+- **The Need for Speed** (`SLES-00223`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). 33 fps on iPad Pro M4, which is the game's own rate (24 Dec 2026). Gas is Square, and the car starts in neutral: press R1 for first gear
+- **Need for Speed II** (`SLES-00658`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). 46 fps in a split-screen race on iPad Pro M4 (25 Dec 2026)
+- **Need for Speed III** (`SLES-01154`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). Steady 50 fps in a short race on iPad Pro M4 (24 Dec 2026)
+- **High Stakes** (`SLUS-00826`): playable. Steady 60 fps in a race on iPad Pro M4 (24 Dec 2026)
+- **Porsche Unleashed** (`SLUS-01104`): races, saves and finds its save after a restart in a Mac test (23 Dec 2026). 31 fps on iPad Pro M4, which is the game's own rate (24 Dec 2026)
 - **Missing discs:** none. Every game has one disc
 - **Not listed:** Need for Speed: V-Rally and V-Rally 2 (rally games sold under the Need for Speed name in the USA), and Over Drivin' Skyline Memorial (a Japan-only Nissan version of the first game)
 
@@ -99,24 +99,30 @@ Known issues:
 
 ## Performance
 
-| Game | Device | Render | MetalFX | Average fps |
-| --- | --- | --- | --- | --- |
-| High Stakes | iPad Pro M4 | 1× (320×240) | Off | 60.0 |
-| High Stakes | iPad Pro M4 | 2× (640×480) | Off | 60.0 |
-| High Stakes | iPad Pro M4 | 2× (640×480) | Spatial | 60.0 |
-| The Need for Speed | iPad Pro M4 | 2× (640×480) | Spatial | 50.0 |
-| Need for Speed II | iPad Pro M4 | 2× (640×480) | Spatial | 50.0 |
-| Need for Speed III | iPad Pro M4 | 2× (640×480) | Spatial | 50.0 |
-| Porsche Unleashed | iPad Pro M4 | 2× (640×480) | Spatial | 60.0 |
-| High Stakes | iPhone 16 Pro | 1× (320×240) | Off | 60.0 |
-| High Stakes | iPhone 16 Pro | 2× (640×480) | Off | 60.0 |
-| High Stakes | iPhone 16 Pro | 2× (640×480) | Spatial | 60.0 |
+"New pictures" is how many new pictures reach the screen each second, averaged over a 60 second race. "Game speed" is how fast the game itself runs: 60 is full speed for a USA disc and 50 for a Europe disc.
 
-The High Stakes iPad rows were measured on 2 December 2026 with the release build, over 120 seconds of a race each, with no skipped frames and no sound gaps. The game itself draws a new picture on about 50 of every 60 frames. The device was cool.
+| Game | Device | Render | MetalFX | New pictures | Game speed |
+| --- | --- | --- | --- | --- | --- |
+| High Stakes | iPad Pro M4 | 2× (640×480) | Spatial | 60 | 60 |
+| High Stakes | iPad Pro M4 | 3× (960×720) | Spatial | 60 | 60 |
+| High Stakes | iPad Pro M4 | 4× (1280×960) | Spatial | 60 | 60 |
+| Need for Speed III | iPad Pro M4 | 2× (640×512) | Spatial | 50 | 50 |
+| Need for Speed III | iPad Pro M4 | 3× (960×768) | Spatial | 50 | 50 |
+| Need for Speed III | iPad Pro M4 | 4× (1280×1024) | Spatial | 50 | 50 |
+| Need for Speed II | iPad Pro M4 | 2× (640×512) | Spatial | 46 | 50 |
+| Need for Speed II | iPad Pro M4 | 4× (1280×1024) | Spatial | 46 | 50 |
+| The Need for Speed | iPad Pro M4 | 2× (640×512) | Spatial | 33 | 50 |
+| The Need for Speed | iPad Pro M4 | 4× (1280×1024) | Spatial | 33 | 50 |
+| Porsche Unleashed | iPad Pro M4 | 2× (640×480) | Spatial | 31 | 60 |
+| Porsche Unleashed | iPad Pro M4 | 4× (1280×960) | Spatial | 31 | 60 |
+| Need for Speed III | iPhone 16 Pro | 2× (640×512) | Spatial | 50 | 50 |
 
-The rows for the other four games come from 50 to 60 second runs on 23 December 2026 (Need for Speed II on build 16, the rest on build 17). Each dropped at most one frame and had no sound gaps.
-
-The iPhone rows come from earlier builds: 1× on build 6 (21 November 2026), 2× on build 8 (23 November). Neither had sound gaps. The 1× run skipped 4 frames in 45 seconds. The phone stayed cool.
+- The iPad rows are build 21, measured on 24 and 25 December 2026. The iPhone row is build 19 (24 December). Neither device got hot
+- High Stakes, Need for Speed II and Need for Speed III run on a faster PS1 chip than the real console, so they show more new pictures. Their race clocks still keep real time
+- The Need for Speed and Porsche Unleashed keep the real chip speed. In Porsche Unleashed a faster chip makes the whole race run too fast
+- The Need for Speed II race is two-player split screen
+- High Stakes, Need for Speed II and Need for Speed III were also run at 2× from the first menu into a race: no slow second in 512 seconds
+- One picture takes the iPad about 6 to 7 milliseconds at 2×, 3× and 4×. It has 16 to 20
 
 ## Build it yourself
 
