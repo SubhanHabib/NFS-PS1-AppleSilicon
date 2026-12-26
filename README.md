@@ -6,6 +6,7 @@
 </p>
 
 <p align="center">
+  <a href="#pictures">Pictures</a> ·
   <a href="#install">Install</a> ·
   <a href="#add-your-game">Add your game</a> ·
   <a href="#playing">Playing</a> ·
@@ -21,7 +22,22 @@ The PS1 game's code is recompiled ahead of time into native ARM code, so it runs
 - **Works now:** Need for Speed: High Stakes (USA, `SLUS-00826`)
 - **New, races at full speed on iPad in short tests:** The Need for Speed, Need for Speed II, Need for Speed III: Hot Pursuit (Europe) and Porsche Unleashed (USA). Nobody has played them all the way through yet
 - **Not yet:** Road Challenge (the Europe High Stakes)
+- **Planned:** Apple TV 4K (2022 model and newer). Not built yet
 - **Game files are not included.** You choose your own copy of the game in the app. The app copies what it needs from it
+
+## Pictures
+
+| | iPhone | iPad |
+| --- | --- | --- |
+| Game library | <img src="docs/pictures/ps1-menu-iphone-sideways.jpg" alt="PS1 game library on iPhone" width="400"> | <img src="docs/pictures/ps1-menu-ipad-sideways.jpg" alt="PS1 game library on iPad" width="400"> |
+| Menu during a game | <img src="docs/pictures/ps1-pause-iphone-sideways.jpg" alt="PS1 menu during a game on iPhone" width="400"> | <img src="docs/pictures/ps1-pause-ipad-sideways.jpg" alt="PS1 menu during a game on iPad" width="400"> |
+| In a game, Racing touch controls | <img src="docs/pictures/racing-iphone-sideways.jpg" alt="Racing touch controls over a race track on iPhone" width="400"> | <img src="docs/pictures/racing-ipad-sideways.jpg" alt="Racing touch controls over a race track on iPad" width="400"> |
+
+On an iPhone held upright the game sits at the top and the full controller below it:
+
+<img src="docs/pictures/playstation-iphone-upright.jpg" alt="PlayStation touch controls on iPhone, upright" width="200">
+
+The menus and touch controls are drawn on a Mac by the app's own code. The device frames are drawings. A photo stands in for the game and the game names are made up, so no game art is shown. Photo: "Curving asphalt race track" by Thomas De Giorgio on [Unsplash](https://unsplash.com/photos/5nEhKSKhnR0).
 
 ## Install
 
@@ -118,6 +134,7 @@ Known issues:
 | Need for Speed III | iPhone 16 Pro | 2× (640×512) | Spatial | 50 | 50 |
 
 - The iPad rows are build 21, measured on 24 and 25 December 2026. The iPhone row is build 19 (24 December). Neither device got hot
+- In the owner's own test on an iPhone with build 21 (26 December 2026), two of the games held 50 new pictures a second at 4×. Which two was not written down
 - High Stakes, Need for Speed II and Need for Speed III run on a faster PS1 chip than the real console, so they show more new pictures. Their race clocks still keep real time
 - The Need for Speed and Porsche Unleashed keep the real chip speed. In Porsche Unleashed a faster chip makes the whole race run too fast
 - The Need for Speed II race is two-player split screen
