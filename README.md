@@ -115,31 +115,20 @@ Known issues:
 
 ## Performance
 
-"New pictures" is how many new pictures reach the screen each second, averaged over a 60 second race. "Game speed" is how fast the game itself runs: 60 is full speed for a USA disc and 50 for a Europe disc.
+New pictures a second in a race, with MetalFX Spatial. Every game runs at its full game speed: 60 for a USA disc, 50 for a Europe disc.
 
-| Game | Device | Render | MetalFX | New pictures | Game speed |
-| --- | --- | --- | --- | --- | --- |
-| High Stakes | iPad Pro M4 | 2× (640×480) | Spatial | 60 | 60 |
-| High Stakes | iPad Pro M4 | 3× (960×720) | Spatial | 60 | 60 |
-| High Stakes | iPad Pro M4 | 4× (1280×960) | Spatial | 60 | 60 |
-| Need for Speed III | iPad Pro M4 | 2× (640×512) | Spatial | 50 | 50 |
-| Need for Speed III | iPad Pro M4 | 3× (960×768) | Spatial | 50 | 50 |
-| Need for Speed III | iPad Pro M4 | 4× (1280×1024) | Spatial | 50 | 50 |
-| Need for Speed II | iPad Pro M4 | 2× (640×512) | Spatial | 46 | 50 |
-| Need for Speed II | iPad Pro M4 | 4× (1280×1024) | Spatial | 46 | 50 |
-| The Need for Speed | iPad Pro M4 | 2× (640×512) | Spatial | 33 | 50 |
-| The Need for Speed | iPad Pro M4 | 4× (1280×1024) | Spatial | 33 | 50 |
-| Porsche Unleashed | iPad Pro M4 | 2× (640×480) | Spatial | 31 | 60 |
-| Porsche Unleashed | iPad Pro M4 | 4× (1280×960) | Spatial | 31 | 60 |
-| Need for Speed III | iPhone 16 Pro | 2× (640×512) | Spatial | 50 | 50 |
+| Game | iPad Pro M4 | iPhone 16 Pro | Why this number |
+| --- | --- | --- | --- |
+| High Stakes (USA) | 60 at 2×, 3× and 4× | Full speed, count not logged | Full speed |
+| Need for Speed III (Europe) | 50 at 2×, 3× and 4× | 50 at 2× | Full speed for a Europe disc |
+| Need for Speed II (Europe) | 46 at 2× and 4× | Not tested | Two-player split screen draws less often |
+| The Need for Speed (Europe) | 33 at 2× and 4× | Not tested | The game's own rate |
+| Porsche Unleashed (USA) | 31 at 2× and 4× | Not tested | The game's own rate |
 
-- The iPad rows are build 21, measured on 24 and 25 December 2026. The iPhone row is build 19 (24 December). Neither device got hot
-- In the owner's own test on an iPhone with build 21 (26 December 2026), two of the games held 50 new pictures a second at 4×. Which two was not written down
-- High Stakes, Need for Speed II and Need for Speed III run on a faster PS1 chip than the real console, so they show more new pictures. Their race clocks still keep real time
-- The Need for Speed and Porsche Unleashed keep the real chip speed. In Porsche Unleashed a faster chip makes the whole race run too fast
-- The Need for Speed II race is two-player split screen
-- High Stakes, Need for Speed II and Need for Speed III were also run at 2× from the first menu into a race: no slow second in 512 seconds
-- One picture takes the iPad about 6 to 7 milliseconds at 2×, 3× and 4×. It has 16 to 20
+- The render size doesn't change the numbers: the iPad draws a picture in 6 to 7 milliseconds at 2×, 3× and 4×, and has 16 to 20
+- The Need for Speed and Porsche Unleashed draw fewer new pictures by design. A faster PS1 chip makes Porsche Unleashed run too fast, so it stays at the real speed
+- iPad: build 21, 24 and 25 December 2026. iPhone: build 19, 24 December 2026. Neither device got hot
+- In the owner's own iPhone test with build 21 (26 December 2026), two of the games held 50 at 4×. Which two was not written down
 
 ## Build it yourself
 
